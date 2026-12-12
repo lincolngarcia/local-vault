@@ -1,0 +1,12 @@
+{
+  "name": "local-vault",
+  "private": true,
+  "version": "0.1.0",
+  "description": "CS 465 prototype: local-only Chrome password manager (dev/test tooling only; the extension has no dependencies)",
+  "type": "module",
+  "scripts": {
+    "test": "node --test \"tests/unit/*.test.mjs\"",
+    "test:e2e": "node tests/e2e/run.mjs",
+    "demo": "sh demo/serve.sh"
+  }
+}
