@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Sign-up form (synthetic)</title>
+  <link rel="stylesheet" href="demo.css">
+</head>
+<body>
+  <p class="banner">Synthetic demo. Origin: <code id="origin"></code></p>
+  <h1>Create account</h1>
+  <p>A sign-up form with a confirmation field. It is not a login form, so the extension should refuse.</p>
+  <form method="post" action="/signup">
+    <label>Email <input name="username" type="email" autocomplete="username"></label>
+    <label>New password <input name="password" type="password" autocomplete="new-password"></label>
+    <label>Confirm password <input name="confirm" type="password" autocomplete="new-password"></label>
+    <button type="submit">Create account</button>
+  </form>
+  <div id="result" role="status"></div>
+  <nav><a href="index.html">back</a></nav>
+  <script src="demo.js"></script>
+</body>
+</html>

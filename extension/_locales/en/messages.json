@@ -1,0 +1,12 @@
+{
+  "appName": {
+    "message": "Local Vault",
+    "description": "Working product name. To rename, change this and APP_NAME in lib/brand.js."
+  },
+  "appShortName": {
+    "message": "Local Vault"
+  },
+  "appDescription": {
+    "message": "Prototype local-only password manager: encrypted vault with master-password and WebAuthn PRF unlock."
+  }
+}

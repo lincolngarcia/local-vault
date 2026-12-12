@@ -1,0 +1,26 @@
+{
+  "manifest_version": 3,
+  "name": "__MSG_appName__",
+  "short_name": "__MSG_appShortName__",
+  "description": "__MSG_appDescription__",
+  "version": "0.1.0",
+  "default_locale": "en",
+  "minimum_chrome_version": "120",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA0Zl9UdV79e1R2JbuhAhf5tKqbRx7RIgl8GmjJZ+G6QtlK0lWKmasKak5Iab0d1Mm+TDqc6+Hy5pGaKmeu+4ghb8fGad0/JT/qVSCpaslJzLK4VXJCAPDivJMT6nK6+JhsIhBdO7lLXTmZ6IMNGjBKc/ZRgyGQ2sRdNAtgavwUOAeVrkWZildvdeVhoyeRkF4r6IXtXn+ejk0cjcqn92ezSNCRhmxZKssvwwX6kYAdzcKV+6B4CRK019m3N08aVSdu1Exd49ht3RaFNXJJ0QgVYERHbt5f0nNbILmTK5wx9irZXznsD8QvKvdzx5qEGMZnbbqJx1Aa8LrzAj1AJUpOQIDAQAB",
+  "permissions": ["storage", "activeTab", "scripting"],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "__MSG_appName__",
+    "default_popup": "popup.html"
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+  }
+}

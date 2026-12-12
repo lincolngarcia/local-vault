@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Ambiguous: two login forms (synthetic)</title>
+  <link rel="stylesheet" href="demo.css">
+</head>
+<body>
+  <p class="banner">Synthetic demo. Origin: <code id="origin"></code></p>
+  <h1>Two login forms</h1>
+  <p>The extension cannot tell which form is the right one, so it should refuse to fill or submit.</p>
+  <form data-demo-login method="post" action="/login">
+    <label>Email <input name="username" type="email" autocomplete="username"></label>
+    <label>Password <input name="password" type="password" autocomplete="current-password"></label>
+    <button type="submit">Sign in (personal)</button>
+  </form>
+  <form data-demo-login method="post" action="/admin-login">
+    <label>Admin email <input name="username" type="email" autocomplete="username"></label>
+    <label>Admin password <input name="password" type="password" autocomplete="current-password"></label>
+    <button type="submit">Sign in (admin)</button>
+  </form>
+  <div id="result" role="status"></div>
+  <nav><a href="index.html">back</a></nav>
+  <script src="demo.js"></script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+# Dependencies (dev/test tooling only; the extension itself has no dependencies)
+node_modules/
+
+# Test run output and throwaway browser profiles
+test-results/
+.e2e-profile/
+.e2e-build/
+
+# Packaging output and private signing keys: never commit these
+*.crx
+*.pem
+*.zip
+
+# Secrets / local config
+.env
+.env.*
+
+# OS / editor noise
+.DS_Store
+*.swp
+.vscode/
+.idea/
