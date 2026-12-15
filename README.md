@@ -13,7 +13,52 @@ This is a **prototype for a class project** and has not been audited. Do not sto
 
 ## Status
 
-Work in progress. See the [work log](docs/time-log.md) and the [report](docs/report.md).
+Working prototype. Both unlock paths, fill-and-submit, and all refusal cases pass the automated
+end-to-end test (see [docs/evidence/e2e-results.md](docs/evidence/e2e-results.md)). Device unlock still
+needs a manual check with a real authenticator. See the [report](docs/report.md) and [time log](docs/time-log.md).
+
+## Try it
+
+1. **Load the extension.** Open `chrome://extensions`, turn on *Developer mode*, choose *Load unpacked*,
+   and select the `extension/` folder. The manifest `key` fixes the extension ID at
+   `ahngohgchoingipfepldehbjjeiomkec`, which is also the WebAuthn RP ID.
+2. **Create a vault.** The options page opens on first install. Choose a master password of at least
+   12 characters. For the demo, use the synthetic `correct-horse-demo-465`.
+3. Click **Add synthetic demo accounts**. This adds Alice and Bob for `http://localhost:8465` and Carol for `:8466`.
+4. *(Optional)* Click **Set up device unlock** and create a passkey that supports PRF. Google Password Manager,
+   iCloud Keychain on macOS 15.4 or later, and most FIDO2 security keys do. Then click **Test device unlock**.
+5. **Serve the demo site:** run `npm run demo` (or `sh demo/serve.sh`). It needs Python 3.
+6. Open <http://localhost:8465/>, click the toolbar icon, pick an account and an unlock method,
+   and press **Unlock, fill & sign in**. The page reports which synthetic account signed in.
+7. Try the refusal pages linked at the bottom of the demo page, <http://localhost:8466/> (single
+   account, preselected), and <http://127.0.0.1:8465/> (different origin, no accounts).
+
+If the system passkey prompt closes the popup, use **Open in window** in the popup footer.
+That window runs the same flow for the same tab.
+
+## Tests
+
+```sh
+npm test                  # 15 unit tests: crypto, key slots, tamper detection, origin matching (no deps)
+npm install               # dev only: Puppeteer
+npx puppeteer browsers install chrome
+npm run test:e2e          # real extension in Chrome for Testing + virtual PRF authenticator
+```
+
+`test:e2e` rewrites the screenshots and results in `docs/evidence/`.
+
+## Security design in brief
+
+- One random AES-256-GCM **vault key** encrypts all accounts as **one** ciphertext.
+- Two **key slots** wrap that same key: PBKDF2-SHA-256 (600k iterations, random salt) from the master password, and
+  HKDF-SHA-256 (separate salt and context) from the WebAuthn **PRF** output, with user verification required.
+- `chrome.storage.local` holds only the ciphertext, slot metadata, and a salted-hash account index.
+  The index is authenticated as AES-GCM associated data. Storage is restricted to trusted extension contexts.
+- Permissions are `storage`, `activeTab` and `scripting`, with no host permissions. The extension fills only after a click, only
+  in the top-level page, only if the exact origin matches at three separate checks, and only if there is one clear login form
+  that submits to the same origin.
+
+Details, threat model and limitations: [docs/report.md](docs/report.md).
 
 ## Repository layout
 
@@ -25,7 +70,7 @@ extension/          The Chrome MV3 extension (load this folder unpacked)
 demo/
   site/             Synthetic demo login pages (one normal page + refusal cases)
   serve.sh          Serves the demo site on http://localhost:8465 and :8466
-tests/              Automated tests (Node unit tests + browser end-to-end)
+tests/              Unit tests (node:test) and end-to-end test (Puppeteer)
 docs/               Report, time log, and evidence
 ```
 
