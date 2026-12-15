@@ -8,5 +8,8 @@
     "test": "node --test \"tests/unit/*.test.mjs\"",
     "test:e2e": "node tests/e2e/run.mjs",
     "demo": "sh demo/serve.sh"
+  },
+  "devDependencies": {
+    "puppeteer": "^26.1.0"
   }
 }

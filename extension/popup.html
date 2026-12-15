@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Local Vault</title>
+  <link rel="stylesheet" href="ui.css">
+  <link rel="stylesheet" href="popup.css">
+  <script type="module" src="popup.js"></script>
+</head>
+<body>
+  <main>
+    <header><h1 data-brand>Local Vault</h1></header>
+
+    <section>
+      <div class="muted">This page's origin</div>
+      <div id="origin" class="origin">…</div>
+    </section>
+
+    <p id="page-msg" class="msg" role="status"></p>
+
+    <form id="unlock-form" autocomplete="off">
+      <label>Account
+        <select id="account" required disabled></select>
+      </label>
+
+      <fieldset id="method-set">
+        <legend>Unlock with</legend>
+        <label class="radio"><input type="radio" name="method" value="password" checked> Master password</label>
+        <label class="radio"><input type="radio" name="method" value="device" id="method-device"> Device verification <span id="device-note" class="muted"></span></label>
+      </fieldset>
+
+      <label id="master-row">Master password
+        <input id="master" type="password" autocomplete="off" spellcheck="false">
+      </label>
+
+      <button id="go" class="primary" type="submit" disabled>Unlock, fill &amp; sign in</button>
+    </form>
+
+    <p id="status" class="msg" role="status" aria-live="polite"></p>
+
+    <footer class="muted">
+      <a href="#" id="open-options">Manage vault</a>
+      <span id="popout-wrap"> · <a href="#" id="popout" title="Use this if the device prompt closes the popup">Open in window</a></span>
+    </footer>
+  </main>
+</body>
+</html>

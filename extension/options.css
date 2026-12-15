@@ -1,0 +1,17 @@
+main { max-width: 860px; margin: 0 auto; padding: 1.5rem 1rem 3rem; display: grid; gap: 1rem; }
+.card { border: 1px solid var(--border); border-radius: 10px; padding: 1rem; display: grid; gap: .75rem; }
+.grid { display: grid; gap: .65rem; }
+.grid.two { grid-template-columns: 1fr 1fr; }
+.grid.two .row { grid-column: 1 / -1; }
+.row { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
+.row.spread { justify-content: space-between; }
+table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+th, td { text-align: left; padding: .4rem .35rem; border-bottom: 1px solid var(--border); vertical-align: middle; }
+td.origin-cell { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .82rem; }
+td.actions { text-align: right; white-space: nowrap; }
+td.actions button { padding: .25rem .5rem; font-size: .82rem; }
+.danger-zone { border-color: var(--err); }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: .3rem .9rem; margin: .5rem 0 0; font-size: .85rem; }
+dt { color: var(--muted); } dd { margin: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; word-break: break-all; }
+summary { cursor: pointer; font-weight: 500; }
+.card > button { justify-self: start; }

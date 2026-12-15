@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Local Vault</title>
+  <link rel="stylesheet" href="ui.css">
+  <link rel="stylesheet" href="options.css">
+  <script type="module" src="options.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <h1><span data-brand>Local Vault</span>: manage vault</h1>
+      <p class="muted">Prototype for a class project. Use synthetic accounts only.</p>
+    </header>
+
+    <p id="msg" class="msg" role="status" aria-live="polite"></p>
+
+    <!-- No vault yet -->
+    <section id="setup" class="card" hidden>
+      <h2>Create your vault</h2>
+      <p class="muted">You choose a master password, which unlocks the vault on this device. It is never stored. Lose it and the vault cannot be recovered, unless device unlock is set up.</p>
+      <form id="setup-form" autocomplete="off" class="grid">
+        <label>Master password (at least 12 characters)
+          <input id="setup-pw" type="password" autocomplete="new-password" minlength="12" required>
+        </label>
+        <label>Confirm master password
+          <input id="setup-pw2" type="password" autocomplete="new-password" minlength="12" required>
+        </label>
+        <button class="primary" type="submit">Create vault</button>
+      </form>
+    </section>
+
+    <!-- Vault exists but locked -->
+    <section id="locked" class="card" hidden>
+      <h2>Unlock to manage accounts</h2>
+      <form id="unlock-form" autocomplete="off" class="grid">
+        <label>Master password <input id="unlock-pw" type="password" autocomplete="off"></label>
+        <div class="row">
+          <button class="primary" type="submit">Unlock with master password</button>
+          <button type="button" id="unlock-device">Unlock with device</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- Unlocked -->
+    <section id="unlocked" hidden>
+      <div class="card">
+        <div class="row spread">
+          <h2>Saved accounts <span id="count" class="muted"></span></h2>
+          <div class="row">
+            <button type="button" id="load-demo">Add synthetic demo accounts</button>
+            <button type="button" id="lock">Lock</button>
+          </div>
+        </div>
+        <table>
+          <thead><tr><th>Origin</th><th>Label <span class="muted">(visible before unlock)</span></th><th>Username</th><th></th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <h2 id="entry-title">Add account</h2>
+        <form id="entry-form" autocomplete="off" class="grid two">
+          <input type="hidden" id="entry-id">
+          <label>Origin (exact: scheme, host, port)
+            <input id="entry-origin" type="url" placeholder="https://example.com" required>
+          </label>
+          <label>Label (shown in the popup before unlock; avoid sensitive text)
+            <input id="entry-label" type="text" maxlength="60" placeholder="Personal">
+          </label>
+          <label>Username <input id="entry-username" type="text" autocomplete="off" spellcheck="false"></label>
+          <label>Password <input id="entry-password" type="password" autocomplete="new-password" required></label>
+          <div class="row">
+            <button class="primary" type="submit">Save account</button>
+            <button type="button" id="entry-cancel">Clear</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>Device unlock (WebAuthn PRF)</h2>
+        <p id="device-status" class="muted"></p>
+        <div class="row">
+          <button type="button" id="device-enroll" class="primary">Set up device unlock</button>
+          <button type="button" id="device-test">Test device unlock</button>
+          <button type="button" id="device-remove" class="danger">Remove device unlock</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Change master password</h2>
+        <form id="change-form" autocomplete="off" class="grid two">
+          <label>New master password <input id="change-pw" type="password" autocomplete="new-password" minlength="12" required></label>
+          <label>Confirm <input id="change-pw2" type="password" autocomplete="new-password" minlength="12" required></label>
+          <div class="row"><button type="submit">Change master password</button></div>
+        </form>
+      </div>
+
+      <div class="card danger-zone">
+        <h2>Delete vault</h2>
+        <p class="muted">Permanently removes the encrypted vault and both key slots from this browser.</p>
+        <button type="button" id="delete-vault" class="danger">Delete vault…</button>
+      </div>
+    </section>
+
+    <details class="card">
+      <summary>Diagnostics</summary>
+      <dl id="diag"></dl>
+    </details>
+  </main>
+</body>
+</html>
