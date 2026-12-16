@@ -44,19 +44,6 @@
     <!-- Unlocked -->
     <section id="unlocked" hidden>
       <div class="card">
-        <div class="row spread">
-          <h2>Saved accounts <span id="count" class="muted"></span></h2>
-          <div class="row">
-            <span id="session-until" class="muted"></span>
-          </div>
-        </div>
-        <table>
-          <thead><tr><th>Origin</th><th>Label <span class="muted">(visible before unlock)</span></th><th>Username</th><th></th></tr></thead>
-          <tbody id="rows"></tbody>
-        </table>
-      </div>
-
-      <div class="card">
         <h2 id="entry-title">Add account</h2>
         <form id="entry-form" autocomplete="off" class="grid two">
           <input type="hidden" id="entry-id">
@@ -77,6 +64,19 @@
             <button type="button" id="entry-cancel">Clear</button>
           </div>
         </form>
+      </div>
+
+      <div class="card">
+        <div class="row spread">
+          <h2>Saved accounts <span id="count" class="muted"></span></h2>
+          <div class="row">
+            <span id="session-until" class="muted"></span>
+          </div>
+        </div>
+        <table>
+          <thead><tr><th>Origin</th><th>Label <span class="muted">(visible before unlock)</span></th><th>Username</th><th></th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
       </div>
 
       <div class="card">
