@@ -1,4 +1,5 @@
 body { width: 340px; }
-main { display: grid; gap: .7rem; padding: .85rem; }
+.appbar { padding: .65rem .85rem; }
+main { display: grid; gap: .7rem; padding: .8rem .85rem .85rem; }
 form { display: grid; gap: .65rem; }
 footer { display: flex; gap: .25rem; flex-wrap: wrap; }

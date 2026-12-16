@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="260" height="260" viewBox="0 0 260 260" fill="none" stroke="#000" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Original doodle tile (security motifs), used as a CSS mask so the theme picks its colour. -->
+  <!-- padlock -->
+  <g transform="translate(18 20) rotate(-12 18 20)">
+    <rect x="6" y="18" width="26" height="21" rx="4"/>
+    <path d="M11 18v-6a8 8 0 0 1 16 0v6"/>
+    <circle cx="19" cy="27" r="2.4"/><path d="M19 29.5v4"/>
+  </g>
+  <!-- key -->
+  <g transform="translate(120 18) rotate(24 25 12)">
+    <circle cx="9" cy="12" r="7.5"/><circle cx="9" cy="12" r="2.2"/>
+    <path d="M16.5 12h30M40 12v7M46 12v5"/>
+  </g>
+  <!-- shield with check -->
+  <g transform="translate(196 58) rotate(8 18 20)">
+    <path d="M18 2l15 6v11c0 10-6.5 17-15 21C9.5 36 3 29 3 19V8z"/>
+    <path d="M11 20l5 5 9-10"/>
+  </g>
+  <!-- password dots field -->
+  <g transform="translate(70 92) rotate(-6 35 10)">
+    <rect x="0" y="0" width="70" height="20" rx="10"/>
+    <circle cx="16" cy="10" r="2.6" fill="#000" stroke="none"/><circle cx="28" cy="10" r="2.6" fill="#000" stroke="none"/>
+    <circle cx="40" cy="10" r="2.6" fill="#000" stroke="none"/><circle cx="52" cy="10" r="2.6" fill="#000" stroke="none"/>
+  </g>
+  <!-- fingerprint -->
+  <g transform="translate(16 128) rotate(10 20 22)">
+    <path d="M8 30c-2-5-2-11 1-16a13 13 0 0 1 23 3"/>
+    <path d="M13 36c-3-5-4-11-1-16a8 8 0 0 1 14 2c1 5 1 9 0 13"/>
+    <path d="M20 40c-2-4-3-9-2-14a3 3 0 0 1 6 0c0 6 1 10 3 14"/>
+    <path d="M33 22c1 5 1 10-1 15"/>
+  </g>
+  <!-- asterisk -->
+  <g transform="translate(150 140)">
+    <path d="M12 0v24M1.6 6l20.8 12M1.6 18l20.8-12"/>
+  </g>
+  <!-- unlocked padlock -->
+  <g transform="translate(196 168) rotate(14 18 22)">
+    <rect x="4" y="20" width="26" height="21" rx="4"/>
+    <path d="M9 20v-7a8 8 0 0 1 15.5-3"/>
+    <path d="M17 28v6"/>
+  </g>
+  <!-- small key -->
+  <g transform="translate(90 196) rotate(-28 20 8)">
+    <circle cx="7" cy="8" r="5.5"/><path d="M12.5 8h22M30 8v5"/>
+  </g>
+  <!-- sparkles / filler -->
+  <path d="M104 56l3 6 6 3-6 3-3 6-3-6-6-3 6-3z"/>
+  <path d="M232 14l2 4 4 2-4 2-2 4-2-4-4-2 4-2z"/>
+  <path d="M58 232l2 4 4 2-4 2-2 4-2-4-4-2 4-2z"/>
+  <circle cx="176" cy="114" r="2.4"/><circle cx="40" cy="92" r="2"/><circle cx="134" cy="244" r="2.2"/><circle cx="244" cy="128" r="1.8"/>
+  <path d="M170 228a6 6 0 1 0 12 0a6 6 0 1 0-12 0"/>
+</svg>

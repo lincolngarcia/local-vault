@@ -1,37 +1,97 @@
+/* Theme: brand mint #0ffa8c.
+   #0ffa8c is too light for text on white (1.4:1), so it is used for FILLS with dark ink
+   (--on-accent, 11.7:1), and a deeper mint (--accent-text) carries text/links in light mode. */
 :root {
   color-scheme: light dark;
-  --fg: #1c1d21; --muted: #5d6170; --bg: #ffffff; --panel: #f4f5f8; --border: #d6d8e0;
-  --accent: #2f5bd3; --accent-fg: #ffffff; --ok: #146c2e; --ok-bg: #e3f5e8; --err: #9b1c1c; --err-bg: #fde8e8; --warn-bg: #fff4d6; --warn: #6b4a00;
+  --brand: #0ffa8c;
+  --accent: var(--brand);          /* fills: primary buttons, app bar, focus ring */
+  --on-accent: #03251a;            /* text/icons on --accent */
+  --accent-text: #007a45;          /* links and accent text on light surfaces (5.4:1 on white) */
+  --accent-soft: #d5fbe8;          /* tinted chips / selected states */
+
+  --fg: #10201a; --muted: #4f6a60;
+  --bg: #e8f3ed;                   /* page behind the wallpaper */
+  --surface: #ffffff;              /* cards, inputs: always solid so text stays readable */
+  --panel: #f0f6f3; --border: #cadbd2;
+  --pattern-ink: rgb(0 110 64 / .15);
+  --bg-gradient: linear-gradient(160deg, #e3faee 0%, #e8f3ed 45%, #dcefe7 100%);
+
+  --ok: #0d6b37; --ok-bg: #dcf7e8; --err: #9b1c1c; --err-bg: #fde8e8; --warn-bg: #fff4d6; --warn: #6b4a00;
+  --radius: 8px;
   font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 @media (prefers-color-scheme: dark) {
-  :root { --fg: #e8e9ee; --muted: #a2a6b4; --bg: #1b1c21; --panel: #25262d; --border: #3a3c46; --accent: #7d9bff; --accent-fg: #0d1020;
-          --ok: #9fe0b0; --ok-bg: #173523; --err: #ffb3b3; --err-bg: #3d1a1a; --warn-bg: #3a3014; --warn: #ffe2a0; }
+  :root {
+    --accent-text: var(--brand); --accent-soft: #0f3a29;
+    --fg: #e3f2ea; --muted: #93b3a6;
+    --bg: #0b1512; --surface: #13201b; --panel: #1a2b24; --border: #2b4238;
+    --pattern-ink: rgb(15 250 140 / .08);
+    --bg-gradient: linear-gradient(160deg, #0d1f18 0%, #0b1512 50%, #08110e 100%);
+    --ok: #8ff0bb; --ok-bg: #12382a; --err: #ffb3b3; --err-bg: #3d1a1a; --warn-bg: #3a3014; --warn: #ffe2a0;
+  }
 }
+
+/* ---- Wallpaper variants: <html data-bg="doodle|doodle-gradient|dots|plain"> ---- */
+html { background: var(--bg); }
+html[data-bg="doodle-gradient"] { background: var(--bg-gradient); background-attachment: fixed; }
+body { isolation: isolate; }
+body::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+}
+html[data-bg="doodle"] body::before,
+html[data-bg="doodle-gradient"] body::before {
+  /* Doodle tile = assets/pattern-security.svg, inlined so it also renders where file URLs are not mask-able. */
+  --doodle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260' viewBox='0 0 260 260' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cg transform='translate(18 20) rotate(-12 18 20)'%3E%3Crect x='6' y='18' width='26' height='21' rx='4'/%3E%3Cpath d='M11 18v-6a8 8 0 0 1 16 0v6'/%3E%3Ccircle cx='19' cy='27' r='2.4'/%3E%3Cpath d='M19 29.5v4'/%3E%3C/g%3E%3Cg transform='translate(120 18) rotate(24 25 12)'%3E%3Ccircle cx='9' cy='12' r='7.5'/%3E%3Ccircle cx='9' cy='12' r='2.2'/%3E%3Cpath d='M16.5 12h30M40 12v7M46 12v5'/%3E%3C/g%3E%3Cg transform='translate(196 58) rotate(8 18 20)'%3E%3Cpath d='M18 2l15 6v11c0 10-6.5 17-15 21C9.5 36 3 29 3 19V8z'/%3E%3Cpath d='M11 20l5 5 9-10'/%3E%3C/g%3E%3Cg transform='translate(70 92) rotate(-6 35 10)'%3E%3Crect x='0' y='0' width='70' height='20' rx='10'/%3E%3Ccircle cx='16' cy='10' r='2.6' fill='%23000' stroke='none'/%3E%3Ccircle cx='28' cy='10' r='2.6' fill='%23000' stroke='none'/%3E%3Ccircle cx='40' cy='10' r='2.6' fill='%23000' stroke='none'/%3E%3Ccircle cx='52' cy='10' r='2.6' fill='%23000' stroke='none'/%3E%3C/g%3E%3Cg transform='translate(16 128) rotate(10 20 22)'%3E%3Cpath d='M8 30c-2-5-2-11 1-16a13 13 0 0 1 23 3'/%3E%3Cpath d='M13 36c-3-5-4-11-1-16a8 8 0 0 1 14 2c1 5 1 9 0 13'/%3E%3Cpath d='M20 40c-2-4-3-9-2-14a3 3 0 0 1 6 0c0 6 1 10 3 14'/%3E%3Cpath d='M33 22c1 5 1 10-1 15'/%3E%3C/g%3E%3Cg transform='translate(150 140)'%3E%3Cpath d='M12 0v24M1.6 6l20.8 12M1.6 18l20.8-12'/%3E%3C/g%3E%3Cg transform='translate(196 168) rotate(14 18 22)'%3E%3Crect x='4' y='20' width='26' height='21' rx='4'/%3E%3Cpath d='M9 20v-7a8 8 0 0 1 15.5-3'/%3E%3Cpath d='M17 28v6'/%3E%3C/g%3E%3Cg transform='translate(90 196) rotate(-28 20 8)'%3E%3Ccircle cx='7' cy='8' r='5.5'/%3E%3Cpath d='M12.5 8h22M30 8v5'/%3E%3C/g%3E%3Cpath d='M104 56l3 6 6 3-6 3-3 6-3-6-6-3 6-3z'/%3E%3Cpath d='M232 14l2 4 4 2-4 2-2 4-2-4-4-2 4-2z'/%3E%3Cpath d='M58 232l2 4 4 2-4 2-2 4-2-4-4-2 4-2z'/%3E%3Ccircle cx='176' cy='114' r='2.4'/%3E%3Ccircle cx='40' cy='92' r='2'/%3E%3Ccircle cx='134' cy='244' r='2.2'/%3E%3Ccircle cx='244' cy='128' r='1.8'/%3E%3Cpath d='M170 228a6 6 0 1 0 12 0a6 6 0 1 0-12 0'/%3E%3C/svg%3E");
+  background: var(--pattern-ink);
+  -webkit-mask: var(--doodle) 0 0 / 260px 260px repeat;
+          mask: var(--doodle) 0 0 / 260px 260px repeat;
+}
+html[data-bg="dots"] body::before {
+  background-image: radial-gradient(var(--pattern-ink) 1.4px, transparent 1.6px);
+  background-size: 18px 18px;
+}
+
+/* ---- Base ---- */
 * { box-sizing: border-box; }
-body { margin: 0; color: var(--fg); background: var(--bg); }
+body { margin: 0; color: var(--fg); background: transparent; }
 h1, h2, h3 { margin: 0 0 .5rem; line-height: 1.2; }
 h1 { font-size: 1.05rem; } h2 { font-size: 1rem; } h3 { font-size: .92rem; }
 label { display: grid; gap: .25rem; font-weight: 500; }
 input, select, button { font: inherit; color: inherit; }
 input[type="text"], input[type="password"], input[type="url"], input[type="email"], select {
-  width: 100%; padding: .45rem .55rem; border: 1px solid var(--border); border-radius: 6px; background: var(--bg);
+  width: 100%; padding: .45rem .55rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface);
 }
-input:focus-visible, select:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-button { padding: .5rem .8rem; border-radius: 6px; border: 1px solid var(--border); background: var(--panel); cursor: pointer; }
-button.primary { background: var(--accent); color: var(--accent-fg); border-color: transparent; font-weight: 600; }
+input:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 1px;
+}
+input[type="radio"] { accent-color: var(--accent-text); }
+button {
+  padding: .5rem .8rem; border-radius: var(--radius); border: 1px solid var(--border);
+  background: var(--surface); cursor: pointer; transition: filter .12s, background .12s;
+}
+button:hover:not(:disabled) { filter: brightness(.97); }
+button.primary { background: var(--accent); color: var(--on-accent); border-color: transparent; font-weight: 650; }
+button.primary:hover:not(:disabled) { filter: brightness(1.06) saturate(1.05); }
 button.danger { color: var(--err); }
 button:disabled { opacity: .5; cursor: not-allowed; }
-fieldset { border: 1px solid var(--border); border-radius: 6px; padding: .4rem .6rem .55rem; margin: 0; }
+fieldset { border: 1px solid var(--border); border-radius: var(--radius); padding: .4rem .6rem .55rem; margin: 0; background: var(--surface); }
 legend { font-weight: 500; padding: 0 .25rem; }
 .radio { display: flex; align-items: center; gap: .4rem; font-weight: 400; grid-template-columns: none; }
 .muted { color: var(--muted); font-size: .85rem; }
-.origin { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .85rem; padding: .35rem .5rem; background: var(--panel); border-radius: 6px; word-break: break-all; }
-.msg { padding: .5rem .6rem; border-radius: 6px; font-size: .9rem; margin: 0; }
+.origin {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .85rem; padding: .4rem .55rem;
+  background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: var(--radius); word-break: break-all;
+}
+.msg { padding: .5rem .6rem; border-radius: var(--radius); font-size: .9rem; margin: 0; }
 .msg:empty { display: none; }
 .msg.ok { background: var(--ok-bg); color: var(--ok); }
 .msg.err { background: var(--err-bg); color: var(--err); }
 .msg.warn { background: var(--warn-bg); color: var(--warn); }
-.msg.info { background: var(--panel); }
+.msg.info { background: var(--surface); border: 1px solid var(--border); }
 [hidden] { display: none !important; }
-a { color: var(--accent); }
+a { color: var(--accent-text); }
+
+/* App bar (both pages): mint band with dark ink, logo mark + name */
+.appbar { display: flex; align-items: center; gap: .55rem; background: var(--accent); color: var(--on-accent); }
+.appbar h1 { margin: 0; font-size: 1.02rem; font-weight: 700; letter-spacing: .01em; }
+.appbar svg { flex: none; }
