@@ -25,6 +25,8 @@ const IDLE_LOCK_MS = 5 * 60 * 1000;
 let session = null; // { record, vaultKey (extractable), entries, expiresAt|null }
 let pageTimer = null;
 let prf = { available: false };
+let deviceAbort = null; // AbortController for a pending device prompt
+let passwordChosen = false; // the user started on the master password: no automatic device prompt
 
 function msg(kind, text) {
   $("msg").className = `msg ${kind}`;
@@ -254,16 +256,35 @@ async function onUnlockPassword(ev) {
   } catch (e) { msg("err", errText(e)); }
 }
 
-async function onUnlockDevice() {
+/** Stop a pending device prompt (for example, when the user starts typing the master password). */
+function stopDevicePrompt() { deviceAbort?.abort(); }
+
+/**
+ * Unlock with the device slot. `auto` marks the attempt made when the page opens: if it does not
+ * finish (cancelled, timed out, page not focused), the master password stays available without an
+ * error banner.
+ */
+async function onUnlockDevice({ auto = false } = {}) {
+  stopDevicePrompt();
+  const ctl = new AbortController();
+  deviceAbort = ctl;
   try {
     msg("info", "Waiting for device verification…");
     const record = await loadRecord(area);
-    const out = await evaluatePrf(record.slots.webauthn);
+    let out;
+    try { out = await evaluatePrf(record.slots.webauthn, { signal: ctl.signal }); } finally { if (deviceAbort === ctl) deviceAbort = null; }
     let key;
     try { key = await unlockWithPrf(record, out, { extractable: true }); } finally { wipe(out); }
     await openVaultView(record, key, { remember: getSettings(record).stayUnlocked });
     msg("", "");
-  } catch (e) { msg("err", errText(e)); }
+  } catch (e) {
+    if (e instanceof DeviceUnlockError && e.code === "aborted") { if (!session) msg("", ""); return; }
+    if (auto && e instanceof DeviceUnlockError && e.code === "cancelled") {
+      msg("info", "Device verification did not finish. Use your master password, or click Unlock with device.");
+      return;
+    }
+    msg("err", errText(e));
+  }
 }
 
 // ---- device slot ----
@@ -357,8 +378,9 @@ async function init() {
   applyBrand(document, "manage vault");
   $("setup-pw").placeholder = `${MIN_MASTER_PASSWORD_LENGTH}+ characters`;
   $("setup-form").addEventListener("submit", onSetup);
-  $("unlock-form").addEventListener("submit", onUnlockPassword);
-  $("unlock-device").addEventListener("click", onUnlockDevice);
+  $("unlock-form").addEventListener("submit", (ev) => { passwordChosen = true; stopDevicePrompt(); onUnlockPassword(ev); });
+  $("unlock-pw").addEventListener("input", () => { passwordChosen = true; stopDevicePrompt(); });
+  $("unlock-device").addEventListener("click", () => onUnlockDevice());
   $("entry-form").addEventListener("submit", onSaveEntry);
   $("entry-forget-fields").addEventListener("click", () => { editingFields = null; showEditingFields(); msg("info", "Remembered fields will be forgotten when you save."); });
   $("device-enroll").addEventListener("click", onEnroll);
@@ -389,6 +411,11 @@ async function init() {
   prf = await prfAvailability();
   await resumeIfUnlocked();
   await render();
+  // Device unlock set up and supported, and still locked: ask for it right away.
+  if (!session && prf.available && !passwordChosen) {
+    const record = await loadRecord(area).catch(() => null);
+    if (record?.slots.webauthn && !session && !passwordChosen) onUnlockDevice({ auto: true });
+  }
 }
 
 /** Pick up a live "stay unlocked" session started here or in the popup. */

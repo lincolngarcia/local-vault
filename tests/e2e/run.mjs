@@ -65,6 +65,19 @@ async function step(name, fn) {
 
 const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, `${name}.png`), fullPage: true });
 
+/**
+ * A tab for an extension page without the enrolled passkey. WebAuthn's browser UI is turned off
+ * (as on the authenticator tab), so the options page's automatic device prompt stays pending
+ * quietly instead of opening a dialog that would swallow typed input; typing the master password
+ * then stops it, as it would for a person.
+ */
+async function newQuietPage(browser) {
+  const page = await browser.newPage();
+  const cdp = await page.createCDPSession();
+  await cdp.send("WebAuthn.enable", { enableUI: false });
+  return page;
+}
+
 async function addVirtualAuthenticator(page) {
   const cdp = await page.createCDPSession();
   await cdp.send("WebAuthn.enable", { enableUI: false });
@@ -226,7 +239,7 @@ async function main() {
       if (!popup.isClosed()) await popup.close().catch(() => {});
     });
 
-    await step("Single match on :8466: Carol preselected and device unlock starts by itself; device slot unlocks the vault", async () => {
+    await step("Single match on :8466: Carol preselected and device unlock starts by itself; options page unlocks by device automatically", async () => {
       await site.goto(`${B}/`);
       const popup = await openPopupFor(site);
       // The popup starts device verification on open. This popup has no authenticator, so the
@@ -245,10 +258,9 @@ async function main() {
       await popup.close();
       // Virtual authenticators are per page and a copied passkey loses its PRF secret (next step),
       // so the device slot itself is exercised on the options page, which holds the authenticator.
+      // Opening the options page starts device unlock by itself: no click.
       await mgr.bringToFront(); // WebAuthn requires a focused document
       await mgr.goto(extUrl("options.html"));
-      await mgr.waitForSelector("#locked:not([hidden])");
-      await mgr.click("#unlock-device");
       await mgr.waitForSelector("#unlocked:not([hidden])", { timeout: 20000 });
       await mgr.waitForFunction(() => document.querySelectorAll("#rows tr").length === 4);
       await shot(mgr, "08-options-unlocked-with-device");
@@ -375,7 +387,7 @@ async function main() {
       // Turn the setting back on from the options page (this starts a session), then end it with the
       // popup's Lock link (the options page has no Lock button), so the
       // popup's own unlock is what starts the session below.
-      const opt = await browser.newPage();
+      const opt = await newQuietPage(browser);
       await opt.goto(extUrl("options.html"));
       await opt.waitForSelector("#locked:not([hidden])");
       await opt.type("#unlock-pw", MASTER);
@@ -431,7 +443,7 @@ async function main() {
       if (!popup.isClosed()) await popup.close().catch(() => {});
 
       // The options page picks up the same session without asking for the password.
-      const opt2 = await browser.newPage();
+      const opt2 = await newQuietPage(browser);
       await opt2.goto(extUrl("options.html"));
       await opt2.waitForSelector("#unlocked:not([hidden])", { timeout: 20000 });
       assert.match(await opt2.$eval("#session-until", (e) => e.textContent), /Unlocked until/);
@@ -460,7 +472,7 @@ async function main() {
     });
 
     await step("Delete vault requires the master password (wrong one keeps the vault)", async () => {
-      const opt = await browser.newPage();
+      const opt = await newQuietPage(browser);
       await opt.goto(extUrl("options.html"));
       await opt.waitForSelector("#locked:not([hidden])");
       await opt.type("#unlock-pw", MASTER);
