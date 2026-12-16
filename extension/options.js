@@ -360,7 +360,6 @@ async function init() {
   $("unlock-form").addEventListener("submit", onUnlockPassword);
   $("unlock-device").addEventListener("click", onUnlockDevice);
   $("entry-form").addEventListener("submit", onSaveEntry);
-  $("entry-cancel").addEventListener("click", clearEntryForm);
   $("entry-forget-fields").addEventListener("click", () => { editingFields = null; showEditingFields(); msg("info", "Remembered fields will be forgotten when you save."); });
   $("device-enroll").addEventListener("click", onEnroll);
   $("device-test").addEventListener("click", onTestDevice);

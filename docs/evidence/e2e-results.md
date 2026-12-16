@@ -1,34 +1,34 @@
 # End-to-end test results
 
-Run: 2026-12-16T22:06:16.927Z. Browser: Chrome for Testing (Puppeteer). Real extension, loaded unpacked. Synthetic demo site on localhost.
+Run: 2026-12-16T22:06:44.585Z. Browser: Chrome for Testing (Puppeteer). Real extension, loaded unpacked. Synthetic demo site on localhost.
 Device unlock uses a CDP virtual authenticator (ctap2.1, internal transport, user verification, PRF).
 
 **25/25 passed**
 
 | Result | Step | Time |
 |---|---|---|
-| PASS | Create vault with master password (options page) | 165 ms |
-| PASS | Add synthetic demo accounts through the Add account form | 683 ms |
+| PASS | Create vault with master password (options page) | 172 ms |
+| PASS | Add synthetic demo accounts through the Add account form | 616 ms |
 | PASS | Enroll device unlock (WebAuthn PRF, virtual authenticator) | 240 ms |
-| PASS | Settings: 'stay unlocked' defaults on and can be turned off (authenticated with the vault) | 9 ms |
+| PASS | Settings: 'stay unlocked' defaults on and can be turned off (authenticated with the vault) | 10 ms |
 | PASS | chrome.storage.local contains only ciphertext + slot metadata | 1 ms |
-| PASS | No fill on page load: fields stay empty until the user acts | 539 ms |
-| PASS | Popup on :8465 shows exact origin and both accounts (no preselect) | 510 ms |
+| PASS | No fill on page load: fields stay empty until the user acts | 564 ms |
+| PASS | Popup on :8465 shows exact origin and both accounts (no preselect) | 501 ms |
 | PASS | Wrong master password: nothing filled or submitted | 681 ms |
-| PASS | Master password path: unlock + fill + submit as Bob on :8465 | 683 ms |
-| PASS | Single match on :8466: Carol preselected and device unlock starts by itself; device slot unlocks the vault | 694 ms |
-| PASS | Toolbar popup device path with a passkey whose PRF secret is unavailable: fails closed, nothing submitted | 606 ms |
-| PASS | Two login forms: refused without remembered fields; Bob's remembered fields pick the personal form | 1317 ms |
-| PASS | Refuses: sign-up form | 524 ms |
-| PASS | Refuses: form submits to another origin | 517 ms |
-| PASS | No accounts for http://127.0.0.1:8465 (same host, different origin) | 496 ms |
-| PASS | Tab navigates to another origin after popup opens: refuses to fill | 682 ms |
-| PASS | Subdomain: exact match listed first and preselected; parent-domain account fills on login.localhost | 713 ms |
-| PASS | Stay unlocked: second sign-in needs no password; key only in RAM session storage | 1989 ms |
-| PASS | Lock in the popup ends the session; next fill needs unlock | 484 ms |
-| PASS | Expired session is treated as locked and wiped | 485 ms |
-| PASS | Delete vault requires the master password (wrong one keeps the vault) | 517 ms |
-| PASS | Badge phase: create vault and add demo accounts (site access granted) | 354 ms |
-| PASS | Badge shows matching-account count when a password field is present | 403 ms |
-| PASS | No badge where site access was not granted (127.0.0.1) | 1225 ms |
-| PASS | Badge appears when a login form is added after load | 1832 ms |
+| PASS | Master password path: unlock + fill + submit as Bob on :8465 | 669 ms |
+| PASS | Single match on :8466: Carol preselected and device unlock starts by itself; device slot unlocks the vault | 714 ms |
+| PASS | Toolbar popup device path with a passkey whose PRF secret is unavailable: fails closed, nothing submitted | 625 ms |
+| PASS | Two login forms: refused without remembered fields; Bob's remembered fields pick the personal form | 1314 ms |
+| PASS | Refuses: sign-up form | 521 ms |
+| PASS | Refuses: form submits to another origin | 522 ms |
+| PASS | No accounts for http://127.0.0.1:8465 (same host, different origin) | 500 ms |
+| PASS | Tab navigates to another origin after popup opens: refuses to fill | 664 ms |
+| PASS | Subdomain: exact match listed first and preselected; parent-domain account fills on login.localhost | 723 ms |
+| PASS | Stay unlocked: second sign-in needs no password; key only in RAM session storage | 1944 ms |
+| PASS | Lock in the popup ends the session; next fill needs unlock | 489 ms |
+| PASS | Expired session is treated as locked and wiped | 490 ms |
+| PASS | Delete vault requires the master password (wrong one keeps the vault) | 488 ms |
+| PASS | Badge phase: create vault and add demo accounts (site access granted) | 413 ms |
+| PASS | Badge shows matching-account count when a password field is present | 562 ms |
+| PASS | No badge where site access was not granted (127.0.0.1) | 1229 ms |
+| PASS | Badge appears when a login form is added after load | 1830 ms |
