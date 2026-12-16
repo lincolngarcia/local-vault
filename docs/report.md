@@ -178,8 +178,8 @@ login-field detector (below), registered at runtime for granted sites, and it ca
   one visible input of the right type (a password input for the password), and both must sit in the
   same form. Every other check still applies: sign-up forms, forms with two password fields, and forms posting
   to another origin are refused. This lets a page with several login forms be filled for an account
-  that remembers its form; accounts without remembered fields are refused there (tested). The fields
-  can be viewed and forgotten when editing an account.
+  that remembers its form; accounts without remembered fields are refused there (tested). This is
+  internal bookkeeping: the fields are not shown in the interface, and editing an account keeps them.
 - **Origin matching: exact first, then subdomains.** Origins come from the URL parser, so
   `http://localhost:8465`, `http://localhost:8466`, `https://localhost:8465` and `http://127.0.0.1:8465`
   are four different origins. An account saved for `https://example.com` is also offered on

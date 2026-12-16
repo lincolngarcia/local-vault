@@ -142,20 +142,18 @@ async function persist(entries) {
 
 // ---- entry form ----
 
-/** Remembered login fields of the entry being edited (kept unless the user clicks Forget). */
+/**
+ * Remembered login fields of the entry being edited. Not shown to the user: they are kept through
+ * an edit, and dropped if the website changes (the next sign-in learns them again).
+ */
 let editingFields = null;
-const describeField = (d) => (d?.id ? `#${d.id}` : d?.name ? `name="${d.name}"` : "?");
-
-function showEditingFields() {
-  $("entry-fields-row").hidden = !editingFields;
-  if (editingFields) $("entry-fields").textContent = `${describeField(editingFields.username)} → ${describeField(editingFields.password)}`;
-}
+let editingOrigin = null;
 
 function clearEntryForm() {
   for (const id of ["entry-id", "entry-origin", "entry-label", "entry-username", "entry-password"]) $(id).value = "";
   $("entry-title").textContent = "Add account";
   editingFields = null;
-  showEditingFields();
+  editingOrigin = null;
 }
 
 function fillEntryForm(e) {
@@ -166,7 +164,7 @@ function fillEntryForm(e) {
   $("entry-password").value = e.password;
   $("entry-title").textContent = "Edit account";
   editingFields = e.fields ?? null;
-  showEditingFields();
+  editingOrigin = e.origin;
   $("entry-origin").focus();
 }
 
@@ -187,6 +185,7 @@ async function onSaveEntry(ev) {
       username: $("entry-username").value, password: $("entry-password").value,
       fields: editingFields,
     }, others.length);
+    if (entry.origin !== editingOrigin) delete entry.fields; // other website: learn its fields anew
     // Started before any await: Chrome only shows the prompt during the click's user gesture.
     const access = requestSiteAccess([entry.origin]);
     await persist([...others, entry]);
@@ -382,7 +381,6 @@ async function init() {
   $("unlock-pw").addEventListener("input", () => { passwordChosen = true; stopDevicePrompt(); });
   $("unlock-device").addEventListener("click", () => onUnlockDevice());
   $("entry-form").addEventListener("submit", onSaveEntry);
-  $("entry-forget-fields").addEventListener("click", () => { editingFields = null; showEditingFields(); msg("info", "Remembered fields will be forgotten when you save."); });
   $("device-enroll").addEventListener("click", onEnroll);
   $("device-test").addEventListener("click", onTestDevice);
   $("device-remove").addEventListener("click", onRemoveDevice);
