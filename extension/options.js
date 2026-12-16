@@ -13,7 +13,6 @@ import {
 } from "./lib/vault.js";
 import { PBKDF2_ITERATIONS } from "./lib/crypto.js";
 import { prfAvailability, enrollPrfCredential, evaluatePrf, DeviceUnlockError } from "./lib/webauthn.js";
-import { DEMO_ENTRIES } from "./lib/demo-entries.js";
 import { requestSiteAccess, pruneSiteAccess, grantedSitePatterns } from "./lib/site-access.js";
 import { wipe } from "./lib/bytes.js";
 
@@ -204,18 +203,6 @@ async function deleteEntry(id) {
   msg("ok", "Account deleted.");
 }
 
-async function onLoadDemo() {
-  const access = requestSiteAccess(DEMO_ENTRIES.map((d) => d.origin)); // during the click's gesture
-  const have = new Set(session.entries.map((e) => `${e.origin} ${e.username}`));
-  const add = DEMO_ENTRIES.filter((d) => !have.has(`${d.origin} ${d.username}`));
-  const entries = [...session.entries];
-  for (const d of add) entries.push(normalizeEntry(d, entries.length));
-  await persist(entries);
-  const text = add.length ? `Added ${add.length} synthetic demo account(s). Run demo/serve.sh and open http://localhost:8465/` : "Demo accounts are already present.";
-  msg("ok", text);
-  reportSiteAccess(access, text);
-}
-
 // ---- settings ----
 
 /** Turning "stay unlocked" on starts a session now; turning it off ends the live one. */
@@ -375,7 +362,6 @@ async function init() {
   $("entry-form").addEventListener("submit", onSaveEntry);
   $("entry-cancel").addEventListener("click", clearEntryForm);
   $("entry-forget-fields").addEventListener("click", () => { editingFields = null; showEditingFields(); msg("info", "Remembered fields will be forgotten when you save."); });
-  $("load-demo").addEventListener("click", onLoadDemo);
   $("device-enroll").addEventListener("click", onEnroll);
   $("device-test").addEventListener("click", onTestDevice);
   $("device-remove").addEventListener("click", onRemoveDevice);

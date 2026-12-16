@@ -6,7 +6,7 @@ import {
   openEntries, normalizeEntry, matchingAccounts, entryForFill, changeMasterPassword, VaultError,
   getSettings, updateSettings, rememberFields, sanitizeFields,
 } from "../../extension/lib/vault.js";
-import { DEMO_ENTRIES } from "../../extension/lib/demo-entries.js";
+import { DEMO_ENTRIES } from "../fixtures/demo-entries.js";
 import { randomBytes } from "../../extension/lib/bytes.js";
 import { MIN_PBKDF2_ITERATIONS } from "../../extension/lib/crypto.js";
 

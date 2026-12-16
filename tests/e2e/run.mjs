@@ -12,6 +12,20 @@ import { mkdir, writeFile, readFile, rm, cp } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import assert from "node:assert/strict";
+import { DEMO_ENTRIES } from "../fixtures/demo-entries.js";
+
+/** Add the synthetic demo accounts by typing them into the options page's Add account form. */
+async function addDemoAccounts(page) {
+  for (const [i, d] of DEMO_ENTRIES.entries()) {
+    await page.type("#entry-origin", d.origin);
+    await page.type("#entry-label", d.label);
+    await page.type("#entry-username", d.username);
+    await page.type("#entry-password", d.password);
+    await page.click("#entry-form button[type=submit]");
+    await page.waitForFunction((n) => document.querySelectorAll("#rows tr").length === n, { timeout: 20000 }, i + 1);
+  }
+}
+
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const EXT = path.join(ROOT, "extension");
@@ -101,9 +115,8 @@ async function main() {
       await mgr.waitForSelector("#unlocked:not([hidden])", { timeout: 20000 });
     });
 
-    await step("Add synthetic demo accounts", async () => {
-      await mgr.click("#load-demo");
-      await mgr.waitForFunction(() => document.querySelectorAll("#rows tr").length === 4);
+    await step("Add synthetic demo accounts through the Add account form", async () => {
+      await addDemoAccounts(mgr);
       await shot(mgr, "01-options-accounts");
     });
 
@@ -500,8 +513,7 @@ async function badgePhase() {
       await opt.type("#setup-pw2", MASTER);
       await opt.click("#setup-form button[type=submit]");
       await opt.waitForSelector("#unlocked:not([hidden])", { timeout: 20000 });
-      await opt.click("#load-demo");
-      await opt.waitForFunction(() => document.querySelectorAll("#rows tr").length === 4);
+      await addDemoAccounts(opt);
       const scripts = await opt.evaluate(async () => (await chrome.scripting.getRegisteredContentScripts()).map((c) => c.matches));
       assert.equal(scripts.length, 1, "detector registered");
       assert.ok(scripts[0].includes("http://*.localhost:8465/*"), "subdomain pattern registered");

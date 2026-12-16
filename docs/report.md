@@ -229,7 +229,7 @@ Testing 159 and uses `page.triggerExtensionAction()`. That is a real toolbar cli
 `activeTab` grant applies. Device unlock uses a CDP **virtual authenticator** (CTAP 2.1, internal
 transport, user verification, PRF). **25/25 steps pass** (`docs/evidence/e2e-results.md`):
 
-1. Create vault; add synthetic accounts; enroll device unlock; "Test device unlock".
+1. Create vault; add the four synthetic accounts through the Add account form; enroll device unlock; "Test device unlock".
 2. Storage dump contains only ciphertext and slot metadata.
 3. No fill on page load.
 4. `:8465` shows two accounts and requires a choice; a wrong master password fills nothing.

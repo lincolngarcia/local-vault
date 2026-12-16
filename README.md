@@ -24,8 +24,15 @@ needs a manual check with a real authenticator. See the [report](docs/report.md)
    `ahngohgchoingipfepldehbjjeiomkec`, which is also the WebAuthn RP ID.
 2. **Create a vault.** The options page opens on first install. Choose a master password of at least
    12 characters. For the demo, use the synthetic `correct-horse-demo-465`.
-3. Click **Add synthetic demo accounts**. This adds Alice and Bob for `http://localhost:8465`, Carol for `:8466`,
-   and Dave for `http://login.localhost:8465`.
+3. **Add the synthetic demo accounts** with the *Add account* form (they are also in
+   `tests/fixtures/demo-entries.js`):
+
+   | Website | Label | Username | Password |
+   |---|---|---|---|
+   | `http://localhost:8465` | Alice (demo) | `alice@example.test` | `Alice-demo-pass-1!` |
+   | `http://localhost:8465` | Bob (demo) | `bob@example.test` | `Bob-demo-pass-2!` |
+   | `http://localhost:8466` | Carol (demo) | `carol@example.test` | `Carol-demo-pass-3!` |
+   | `http://login.localhost:8465` | Dave (demo) | `dave@example.test` | `Dave-demo-pass-4!` |
 4. *(Optional)* Click **Set up device unlock** and create a passkey that supports PRF. Google Password Manager,
    iCloud Keychain on macOS 15.4 or later, and most FIDO2 security keys do. Then click **Test device unlock**.
 5. **Serve the demo site:** run `npm run demo` (or `sh demo/serve.sh`). It needs Python 3.
@@ -35,7 +42,7 @@ needs a manual check with a real authenticator. See the [report](docs/report.md)
    account, preselected), <http://login.localhost:8465/> (subdomain: Dave exact and preselected, Alice/Bob
    via the parent domain), and <http://127.0.0.1:8465/> (different origin, no accounts).
 
-When you save an account (or add the demo accounts), Chrome asks to allow that site. If you allow it, the
+When you save an account, Chrome asks to allow that site. If you allow it, the
 toolbar icon shows a mint badge with the number of matching accounts whenever a password field appears there.
 After an account's first successful sign-in, the extension remembers which form fields it used (inside the
 encrypted entry). That lets it fill pages with several login forms; see the two-form demo page.
