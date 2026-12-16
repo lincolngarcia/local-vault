@@ -111,6 +111,7 @@ async function init() {
   const sel = $("account");
   sel.replaceChildren();
   if (accounts.length === 0) {
+    $("account-row").hidden = true;
     setMsg($("page-msg"), "warn", `No saved accounts for ${origin}. Nothing will be filled.`);
     refreshControls();
     return;
@@ -130,6 +131,13 @@ async function init() {
   }
   if (exact.length === 1) sel.value = exact[0].id; // single exact match: preselect
   sel.disabled = false;
+  // Only one account and it is an exact match: nothing to choose, so show its name instead of
+  // the dropdown. A lone parent-domain match keeps the dropdown: it must be chosen deliberately.
+  if (accounts.length === 1 && exact.length === 1) {
+    $("account-row").hidden = true;
+    $("account-name").textContent = exact[0].label;
+    $("account-single").hidden = false;
+  }
 
   // Device unlock: offered only if a slot exists AND the browser reports PRF support.
   const devNote = $("device-note");

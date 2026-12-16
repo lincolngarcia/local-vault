@@ -3,3 +3,6 @@ body { width: 340px; }
 main { display: grid; gap: .7rem; padding: .8rem .85rem .85rem; }
 form { display: grid; gap: .65rem; }
 footer { display: flex; gap: .25rem; flex-wrap: wrap; }
+
+.account-single { display: grid; gap: .2rem; }
+.account-name { font-weight: 600; padding: .45rem .6rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }

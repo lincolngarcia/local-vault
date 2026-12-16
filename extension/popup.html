@@ -20,9 +20,13 @@
     <p id="page-msg" class="msg" role="status"></p>
 
     <form id="unlock-form" autocomplete="off">
-      <label>Account
+      <label id="account-row">Account
         <select id="account" required disabled></select>
       </label>
+      <div id="account-single" class="account-single" hidden>
+        <div class="muted">Account</div>
+        <div id="account-name" class="account-name"></div>
+      </div>
 
       <p id="session-row" class="session-row" hidden>
         <span class="session-dot" aria-hidden="true"></span>

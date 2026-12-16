@@ -238,6 +238,8 @@ async function main() {
       assert.equal(s.deviceDisabled, false, "device method should be enabled");
       assert.equal(await popup.evaluate(() => document.querySelector('input[name=method][value=device]').checked), true, "device method should be the default when set up");
       assert.equal(s.goDisabled, true, "button is busy while the device prompt is pending");
+      const shown = await popup.evaluate(() => ({ selector: !document.getElementById("account-row").hidden, name: document.getElementById("account-name").textContent }));
+      assert.deepEqual(shown, { selector: false, name: "Carol (demo)" }, "one account: name shown, no dropdown");
       const vals = await site.$$eval("input", (els) => els.map((e) => e.value));
       assert.ok(vals.every((v) => v === ""), "nothing filled before device verification succeeds");
       await popup.close();
@@ -353,6 +355,7 @@ async function main() {
       }));
       await shot(popup, "17-popup-subdomain-groups");
       assert.deepEqual(st.groups, [["This site", ["Dave (demo)"]], ["Parent domain", ["Alice (demo) · localhost:8465", "Bob (demo) · localhost:8465"]]]);
+      assert.equal(await popup.evaluate(() => document.getElementById("account-row").hidden), false, "several accounts: dropdown shown");
       assert.equal(st.selected, "Dave (demo)", "single exact match is preselected");
       const aliceId = await popup.$$eval("#account option", (o) => o.find((x) => x.textContent.startsWith("Alice")).value);
       // Dave's single exact match started device unlock by itself; choosing another account stops it.
