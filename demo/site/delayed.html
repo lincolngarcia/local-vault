@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Delayed sign-in (synthetic)</title>
+  <link rel="stylesheet" href="demo.css">
+</head>
+<body>
+  <p class="banner">Synthetic demo. Origin: <code id="origin"></code></p>
+  <h1>Sign in (appears after 1.5 s)</h1>
+  <p>Like a single-page app, the login form is added to the page after it loads. If this site is
+     allowed, the toolbar badge lights up when the password field appears.</p>
+  <div id="slot">Loading…</div>
+  <div id="result" role="status"></div>
+  <nav><a href="index.html">back</a></nav>
+  <template id="login">
+    <form data-demo-login method="post" action="/login">
+      <label>Email <input id="email" name="username" type="email" autocomplete="username"></label>
+      <label>Password <input id="password" name="password" type="password" autocomplete="current-password"></label>
+      <button type="submit">Sign in</button>
+    </form>
+  </template>
+  <script src="delayed.js"></script>
+</body>
+</html>

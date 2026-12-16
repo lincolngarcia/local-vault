@@ -25,3 +25,6 @@ body { min-height: 100vh; }
 #unlocked { display: grid; gap: 1rem; }
 /* <details> keeps an empty content slot when closed; grid would add a gap for it. */
 details.card { display: block; }
+.card > p { margin: 0; }
+.fields-row { grid-column: 1 / -1; margin: 0; display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.fields-row button { padding: .2rem .55rem; font-size: .82rem; }

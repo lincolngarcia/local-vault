@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- A: Shield-lock. Mint tile, dark shield, mint keyhole. Matches the app-bar logo. -->
+  <rect width="128" height="128" rx="28" fill="#0ffa8c"/>
+  <path d="M64 16l38 14v28c0 26-16.5 45-38 54-21.5-9-38-28-38-54V30z" fill="#03251a"/>
+  <circle cx="64" cy="53.5" r="12" fill="#0ffa8c"/>
+  <path d="M58 59.5h12l4 24H54z" fill="#0ffa8c"/>
+</svg>

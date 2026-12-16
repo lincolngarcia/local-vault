@@ -8,7 +8,7 @@
 // Screenshots go to docs/evidence/screenshots/, a summary to docs/evidence/e2e-results.md.
 import puppeteer from "puppeteer";
 import { spawn } from "node:child_process";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, writeFile, readFile, rm, cp } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import assert from "node:assert/strict";
@@ -86,8 +86,7 @@ async function main() {
     const extUrl = (p) => `chrome-extension://${extId}/${p}`;
     console.log(`Extension ${ext.name} ${ext.version} id=${extId}`);
 
-    // One tab for extension pages (options and, later, the detached popup). The virtual
-    // authenticator is attached to this tab.
+    // One tab for the options page. The virtual authenticator is attached to this tab.
     const mgr = (await browser.pages())[0] ?? (await browser.newPage());
     await mgr.goto(extUrl("options.html"));
     const { cdp, authenticatorId: mgrAuthId } = await addVirtualAuthenticator(mgr);
@@ -104,7 +103,7 @@ async function main() {
 
     await step("Add synthetic demo accounts", async () => {
       await mgr.click("#load-demo");
-      await mgr.waitForFunction(() => document.querySelectorAll("#rows tr").length === 3);
+      await mgr.waitForFunction(() => document.querySelectorAll("#rows tr").length === 4);
       await shot(mgr, "01-options-accounts");
     });
 
@@ -120,10 +119,18 @@ async function main() {
       enrolledCreds = (await cdp.send("WebAuthn.getCredentials", { authenticatorId: mgrAuthId })).credentials;
     });
 
+    await step("Settings: 'stay unlocked' defaults on and can be turned off (authenticated with the vault)", async () => {
+      assert.equal(await mgr.$eval("#set-stay", (e) => e.checked), true, "default on");
+      await mgr.click("#set-stay");
+      await mgr.waitForFunction(() => /Stay unlocked is off/.test(document.getElementById("msg").textContent), { timeout: 20000 });
+      const rec = await mgr.evaluate(async () => (await chrome.storage.local.get("lv1.vault"))["lv1.vault"]);
+      assert.deepEqual(rec.settings, { stayUnlocked: false });
+    });
+
     await step("chrome.storage.local contains only ciphertext + slot metadata", async () => {
       const raw = await mgr.evaluate(async () => JSON.stringify(await chrome.storage.local.get(null)));
       await writeFile(path.join(ROOT, "docs/evidence/storage-dump.json"), JSON.stringify(JSON.parse(raw), null, 2) + "\n");
-      for (const secret of [MASTER, "Alice-demo-pass-1!", "Bob-demo-pass-2!", "Carol-demo-pass-3!", "alice@example.test", "localhost"]) {
+      for (const secret of [MASTER, "Alice-demo-pass-1!", "Bob-demo-pass-2!", "Carol-demo-pass-3!", "Dave-demo-pass-4!", "alice@example.test", "localhost"]) {
         assert.ok(!raw.includes(secret), `storage contains "${secret}"`);
       }
       const rec = JSON.parse(raw)["lv1.vault"];
@@ -197,7 +204,6 @@ async function main() {
       await popup.select("#account", bobId);
       await popup.click('input[name=method][value=password]');
       await popup.type("#master", MASTER);
-      await popup.click("#stay"); // opt out: this step checks the one-shot path
       await shot(popup, "05-popup-password-ready");
       await popup.click("#go");
       await site.waitForFunction(() => document.getElementById("result").textContent.includes("Signed in"), { timeout: 20000 });
@@ -207,29 +213,30 @@ async function main() {
       if (!popup.isClosed()) await popup.close().catch(() => {});
     });
 
-    await step("Single match on :8466 is preselected; device path signs in as Carol", async () => {
+    await step("Single match on :8466: Carol preselected and device unlock starts by itself; device slot unlocks the vault", async () => {
       await site.goto(`${B}/`);
-      // Detached mode ("Open in window"), so the device prompt runs in the tab that has
-      // the virtual authenticator. The activeTab grant comes from a real action click.
       const popup = await openPopupFor(site);
+      // The popup starts device verification on open. This popup has no authenticator, so the
+      // prompt stays pending: nothing may be filled while it waits.
+      await popup.waitForFunction(() => /Waiting for device verification/.test(document.getElementById("status").textContent), { timeout: 10000 });
       const s = await popupState(popup);
       await shot(popup, "07-popup-8466-preselected-device");
       assert.equal(s.selected, "Carol (demo)");
       assert.equal(s.deviceDisabled, false, "device method should be enabled");
-      const siteTabId = await popup.evaluate(async () => (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0].id);
+      assert.equal(await popup.evaluate(() => document.querySelector('input[name=method][value=device]').checked), true, "device method should be the default when set up");
+      assert.equal(s.goDisabled, true, "button is busy while the device prompt is pending");
+      const vals = await site.$$eval("input", (els) => els.map((e) => e.value));
+      assert.ok(vals.every((v) => v === ""), "nothing filled before device verification succeeds");
       await popup.close();
-      console.log(`      site tab id ${siteTabId}; opening detached popup in the authenticator tab`);
+      // Virtual authenticators are per page and a copied passkey loses its PRF secret (next step),
+      // so the device slot itself is exercised on the options page, which holds the authenticator.
       await mgr.bringToFront(); // WebAuthn requires a focused document
-      await mgr.goto(extUrl(`popup.html?tabId=${siteTabId}`));
-      await mgr.waitForFunction(() => !document.getElementById("go").disabled, { timeout: 10000 });
-      const d = await popupState(mgr);
-      assert.equal(d.selected, "Carol (demo)");
-      assert.equal(await mgr.evaluate(() => document.querySelector('input[name=method][value=device]').checked), true, "device method should be the default when set up");
-      await mgr.click("#stay"); // opt out so later steps still exercise unlock
-      await mgr.click("#go");
-      await site.waitForFunction(() => document.getElementById("result").textContent.includes("Signed in"), { timeout: 20000 });
-      assert.match(await demoResult(site), /Signed in as carol@example\.test on http:\/\/localhost:8466/);
-      await shot(site, "08-site-signed-in-carol-device");
+      await mgr.goto(extUrl("options.html"));
+      await mgr.waitForSelector("#locked:not([hidden])");
+      await mgr.click("#unlock-device");
+      await mgr.waitForSelector("#unlocked:not([hidden])", { timeout: 20000 });
+      await mgr.waitForFunction(() => document.querySelectorAll("#rows tr").length === 4);
+      await shot(mgr, "08-options-unlocked-with-device");
     });
 
     await step("Toolbar popup device path with a passkey whose PRF secret is unavailable: fails closed, nothing submitted", async () => {
@@ -244,7 +251,6 @@ async function main() {
       const aliceId = await popup.$$eval("#account option", (o) => o.find((x) => x.textContent === "Alice (demo)").value);
       await popup.select("#account", aliceId);
       await popup.click('input[name=method][value=device]');
-      await popup.click("#stay");
       await popup.click("#go");
       const outcome = await Promise.race([
         site.waitForFunction(() => document.getElementById("result").textContent.includes("Signed in"), { timeout: 20000 }).then(() => "signed-in"),
@@ -274,7 +280,32 @@ async function main() {
       assert.ok(vals.every((v) => v === ""), "page was modified");
     }
 
-    await step("Refuses: two login forms (ambiguous)", () => expectRefusal(`${A}/ambiguous.html`, /2 login forms/, "10-refuse-ambiguous"));
+    await step("Two login forms: refused without remembered fields; Bob's remembered fields pick the personal form", async () => {
+      await site.goto(`${A}/ambiguous.html`);
+      let popup = await openPopupFor(site);
+      const s0 = await popupState(popup);
+      assert.match(s0.pageMsg, /2 login forms/);
+      const pick = async (p, label) => {
+        const id = await p.$$eval("#account option", (o, l) => o.find((x) => x.textContent === l).value, label);
+        await p.select("#account", id);
+        await p.click('input[name=method][value=password]');
+        await p.type("#master", MASTER);
+        await p.click("#go");
+      };
+      await pick(popup, "Alice (demo)"); // never filled before: no remembered fields
+      await popup.waitForFunction(() => document.getElementById("status").classList.contains("err"), { timeout: 20000 });
+      assert.match((await popupState(popup)).status, /no remembered fields/);
+      await shot(popup, "10-refuse-ambiguous");
+      assert.ok((await site.$$eval("input", (els) => els.map((e) => e.value))).every((v) => v === ""), "page was modified");
+      await popup.close();
+
+      popup = await openPopupFor(site);
+      await pick(popup, "Bob (demo)"); // learned #email/#password on index.html in an earlier step
+      await site.waitForFunction(() => document.getElementById("result").textContent.includes("Signed in"), { timeout: 20000 });
+      assert.match(await demoResult(site), /Signed in as bob@example\.test/);
+      await shot(site, "19-site-ambiguous-filled-with-remembered-fields");
+      if (!popup.isClosed()) await popup.close().catch(() => {});
+    });
     await step("Refuses: sign-up form", () => expectRefusal(`${A}/signup.html`, /more than one password field|new password/, "11-refuse-signup"));
     await step("Refuses: form submits to another origin", () => expectRefusal(`${A}/external-action.html`, /submits to https:\/\/collector\.invalid/, "12-refuse-cross-origin-action"));
     await step("No accounts for http://127.0.0.1:8465 (same host, different origin)", () =>
@@ -299,13 +330,60 @@ async function main() {
       await popup.close();
     });
 
+    await step("Subdomain: exact match listed first and preselected; parent-domain account fills on login.localhost", async () => {
+      const SUB = "http://login.localhost:8465";
+      await site.goto(`${SUB}/`);
+      const popup = await openPopupFor(site);
+      const st = await popup.evaluate(() => ({
+        groups: [...document.querySelectorAll("#account optgroup")].map((g) => [g.label, [...g.children].map((o) => o.textContent)]),
+        selected: document.getElementById("account").selectedOptions[0]?.textContent ?? null,
+      }));
+      await shot(popup, "17-popup-subdomain-groups");
+      assert.deepEqual(st.groups, [["This site", ["Dave (demo)"]], ["Parent domain", ["Alice (demo) · localhost:8465", "Bob (demo) · localhost:8465"]]]);
+      assert.equal(st.selected, "Dave (demo)", "single exact match is preselected");
+      const aliceId = await popup.$$eval("#account option", (o) => o.find((x) => x.textContent.startsWith("Alice")).value);
+      // Dave's single exact match started device unlock by itself; choosing another account stops it.
+      await popup.select("#account", aliceId);
+      await popup.waitForFunction(() => /Device verification stopped/.test(document.getElementById("status").textContent), { timeout: 10000 });
+      await popup.click('input[name=method][value=password]');
+      await popup.type("#master", MASTER);
+      await popup.waitForFunction(() => !document.getElementById("go").disabled);
+      await popup.click("#go");
+      await site.waitForFunction(() => document.getElementById("result").textContent.includes("Signed in"), { timeout: 20000 });
+      assert.match(await demoResult(site), /Signed in as alice@example\.test on http:\/\/login\.localhost:8465/);
+      await shot(site, "18-site-subdomain-signed-in-alice");
+      if (!popup.isClosed()) await popup.close().catch(() => {});
+    });
+
     await step("Stay unlocked: second sign-in needs no password; key only in RAM session storage", async () => {
+      // Turn the setting back on from the options page (this starts a session), then end it with the
+      // popup's Lock link (the options page has no Lock button), so the
+      // popup's own unlock is what starts the session below.
+      const opt = await browser.newPage();
+      await opt.goto(extUrl("options.html"));
+      await opt.waitForSelector("#locked:not([hidden])");
+      await opt.type("#unlock-pw", MASTER);
+      await opt.click("#unlock-form button[type=submit]");
+      await opt.waitForSelector("#unlocked:not([hidden])", { timeout: 20000 });
+      await opt.click("#set-stay");
+      await opt.waitForFunction(() => /Stay unlocked is on/.test(document.getElementById("msg").textContent), { timeout: 20000 });
+      assert.ok(await sessionRecord(), "turning the setting on starts a session");
+      await opt.close();
+      await site.goto(`${A}/`);
+      {
+        const p = await openPopupFor(site);
+        await p.waitForSelector("#session-row:not([hidden])");
+        await p.click("#session-lock");
+        await p.waitForSelector("#session-row[hidden]");
+        await p.close();
+      }
+      assert.equal(await sessionRecord(), null, "popup Lock ends it");
+
       await site.goto(`${A}/`);
       let popup = await openPopupFor(site);
       const aliceId = await popup.$$eval("#account option", (o) => o.find((x) => x.textContent === "Alice (demo)").value);
       await popup.select("#account", aliceId);
       await popup.click('input[name=method][value=password]');
-      assert.equal(await popup.$eval("#stay", (e) => e.checked), true, "stay unlocked should default to on");
       await popup.type("#master", MASTER);
       await popup.click("#go");
       await site.waitForFunction(() => document.getElementById("result").textContent.includes("Signed in as alice"), { timeout: 20000 });
@@ -337,11 +415,11 @@ async function main() {
       if (!popup.isClosed()) await popup.close().catch(() => {});
 
       // The options page picks up the same session without asking for the password.
-      const opt = await browser.newPage();
-      await opt.goto(extUrl("options.html"));
-      await opt.waitForSelector("#unlocked:not([hidden])", { timeout: 20000 });
-      assert.match(await opt.$eval("#session-until", (e) => e.textContent), /Unlocked until/);
-      await opt.close();
+      const opt2 = await browser.newPage();
+      await opt2.goto(extUrl("options.html"));
+      await opt2.waitForSelector("#unlocked:not([hidden])", { timeout: 20000 });
+      assert.match(await opt2.$eval("#session-until", (e) => e.textContent), /Unlocked until/);
+      await opt2.close();
     });
 
     await step("Lock in the popup ends the session; next fill needs unlock", async () => {
@@ -389,7 +467,87 @@ async function main() {
 
   } finally {
     await browser.close();
-    for (const s of servers) s.kill();
+    try {
+      await badgePhase();
+    } finally {
+      for (const s of servers) s.kill();
+    }
+  }
+}
+
+// ---- Phase 2: login-field detection + toolbar badge ----
+// Chrome's site-permission prompt cannot be clicked in automation, so this phase loads a copy
+// of the extension whose manifest pre-grants the demo sites, exactly the patterns the
+// options page requests when the demo accounts are saved. Everything else is unchanged.
+async function badgePhase() {
+  console.log("\nPhase 2: field detection and toolbar badge (demo sites pre-granted)");
+  const BUILD = path.join(ROOT, ".e2e-build/extension");
+  await rm(path.join(ROOT, ".e2e-build"), { recursive: true, force: true });
+  await cp(EXT, BUILD, { recursive: true });
+  const manifest = JSON.parse(await readFile(path.join(BUILD, "manifest.json"), "utf8"));
+  manifest.host_permissions = ["http://localhost:8465/*", "http://*.localhost:8465/*", "http://localhost:8466/*", "http://*.localhost:8466/*"];
+  await writeFile(path.join(BUILD, "manifest.json"), JSON.stringify(manifest, null, 2));
+
+  const browser = await puppeteer.launch({ headless: !process.env.HEADFUL, pipe: true, protocolTimeout: 60000, enableExtensions: [BUILD], args: ["--no-first-run"] });
+  try {
+    const ext = [...(await browser.extensions()).values()][0];
+    const extUrl = (p) => `chrome-extension://${ext.id}/${p}`;
+    const opt = (await browser.pages())[0] ?? (await browser.newPage());
+    await opt.goto(extUrl("options.html"));
+    await step("Badge phase: create vault and add demo accounts (site access granted)", async () => {
+      await opt.waitForSelector("#setup:not([hidden])");
+      await opt.type("#setup-pw", MASTER);
+      await opt.type("#setup-pw2", MASTER);
+      await opt.click("#setup-form button[type=submit]");
+      await opt.waitForSelector("#unlocked:not([hidden])", { timeout: 20000 });
+      await opt.click("#load-demo");
+      await opt.waitForFunction(() => document.querySelectorAll("#rows tr").length === 4);
+      const scripts = await opt.evaluate(async () => (await chrome.scripting.getRegisteredContentScripts()).map((c) => c.matches));
+      assert.equal(scripts.length, 1, "detector registered");
+      assert.ok(scripts[0].includes("http://*.localhost:8465/*"), "subdomain pattern registered");
+    });
+
+    const site = await browser.newPage();
+    const badge = async () => opt.evaluate(async () => {
+      const tabs = await chrome.tabs.query({});
+      const t = tabs.find((x) => x.url && /^http/.test(x.url));
+      return t ? { text: await chrome.action.getBadgeText({ tabId: t.id }), title: await chrome.action.getTitle({ tabId: t.id }) } : null;
+    });
+    const expectBadge = async (url, text, ms = 4000) => {
+      await site.goto(url);
+      const t0 = Date.now();
+      let b;
+      while (Date.now() - t0 < ms) { b = await badge(); if (b?.text === text) break; await sleep(150); }
+      assert.equal(b?.text, text, `badge on ${url}`);
+      assert.ok((await site.$$eval("input", (els) => els.map((e) => e.value))).every((v) => v === ""), "detection must never fill");
+      return b;
+    };
+
+    await step("Badge shows matching-account count when a password field is present", async () => {
+      const b = await expectBadge(`${A}/`, "2");
+      assert.match(b.title, /2 saved accounts for this site/);
+      await expectBadge(`${B}/`, "1");
+      await expectBadge("http://login.localhost:8465/", "3"); // Dave exact + Alice/Bob via parent
+    });
+
+    await step("No badge where site access was not granted (127.0.0.1)", async () => {
+      await site.goto("http://127.0.0.1:8465/");
+      await sleep(1200);
+      assert.equal((await badge())?.text ?? "", "");
+    });
+
+    await step("Badge appears when a login form is added after load", async () => {
+      await site.goto(`${A}/delayed.html`);
+      await sleep(600);
+      assert.equal((await badge())?.text, "", "no badge before the form appears");
+      await site.waitForSelector('input[type="password"]', { timeout: 5000 });
+      const t0 = Date.now();
+      let b;
+      while (Date.now() - t0 < 4000) { b = await badge(); if (b?.text === "2") break; await sleep(150); }
+      assert.equal(b?.text, "2");
+    });
+  } finally {
+    await browser.close();
   }
 }
 

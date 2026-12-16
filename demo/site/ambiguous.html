@@ -8,15 +8,20 @@
 <body>
   <p class="banner">Synthetic demo. Origin: <code id="origin"></code></p>
   <h1>Two login forms</h1>
-  <p>The extension cannot tell which form is the right one, so it should refuse to fill or submit.</p>
+  <p>
+    The extension cannot tell which form is right by looking, so it refuses, unless the chosen
+    account remembers its fields from an earlier sign-in. The personal form uses the same field ids
+    (<code>email</code>, <code>password</code>) as the main login page, so an account that has signed in
+    there is filled into the personal form.
+  </p>
   <form data-demo-login method="post" action="/login">
-    <label>Email <input name="username" type="email" autocomplete="username"></label>
-    <label>Password <input name="password" type="password" autocomplete="current-password"></label>
+    <label>Email <input id="email" name="username" type="email" autocomplete="username"></label>
+    <label>Password <input id="password" name="password" type="password" autocomplete="current-password"></label>
     <button type="submit">Sign in (personal)</button>
   </form>
   <form data-demo-login method="post" action="/admin-login">
-    <label>Admin email <input name="username" type="email" autocomplete="username"></label>
-    <label>Admin password <input name="password" type="password" autocomplete="current-password"></label>
+    <label>Admin email <input id="admin-email" name="username" type="email" autocomplete="username"></label>
+    <label>Admin password <input id="admin-password" name="password" type="password" autocomplete="current-password"></label>
     <button type="submit">Sign in (admin)</button>
   </form>
   <div id="result" role="status"></div>

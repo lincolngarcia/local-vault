@@ -18,6 +18,7 @@
 
   --ok: #0d6b37; --ok-bg: #dcf7e8; --err: #9b1c1c; --err-bg: #fde8e8; --warn-bg: #fff4d6; --warn: #6b4a00;
   --radius: 8px;
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%234f6a60' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 @media (prefers-color-scheme: dark) {
@@ -26,6 +27,7 @@
     --fg: #e3f2ea; --muted: #93b3a6;
     --bg: #0b1512; --surface: #13201b; --panel: #1a2b24; --border: #2b4238;
     --pattern-ink: rgb(15 250 140 / .08);
+    --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%2393b3a6' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
     --bg-gradient: linear-gradient(160deg, #0d1f18 0%, #0b1512 50%, #08110e 100%);
     --ok: #8ff0bb; --ok-bg: #12382a; --err: #ffb3b3; --err-bg: #3d1a1a; --warn-bg: #3a3014; --warn: #ffe2a0;
   }
@@ -61,6 +63,15 @@ input, select, button { font: inherit; color: inherit; }
 input[type="text"], input[type="password"], input[type="url"], input[type="email"], select {
   width: 100%; padding: .45rem .55rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface);
 }
+/* Custom select arrow with breathing room on the right (native arrow hugs the edge). */
+select {
+  -webkit-appearance: none; appearance: none;
+  padding-right: 2.2rem;
+  background-image: var(--chevron); background-repeat: no-repeat;
+  background-position: right .8rem center; background-size: 12px 8px;
+  cursor: pointer;
+}
+select:disabled { cursor: not-allowed; opacity: .7; }
 input:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible {
   outline: 2px solid var(--accent); outline-offset: 1px;
 }

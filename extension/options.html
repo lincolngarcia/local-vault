@@ -2,6 +2,7 @@
 <html lang="en" data-bg="doodle">
 <head>
   <meta charset="utf-8">
+  <link rel="icon" href="icons/icon-32.png">
   <title>Local Vault</title>
   <link rel="stylesheet" href="ui.css">
   <link rel="stylesheet" href="options.css">
@@ -33,7 +34,6 @@
       <h2>Unlock to manage accounts</h2>
       <form id="unlock-form" autocomplete="off" class="grid">
         <label>Master password <input id="unlock-pw" type="password" autocomplete="off"></label>
-        <label class="check"><input type="checkbox" id="unlock-stay" checked> Stay unlocked for 1 hour</label>
         <div class="row">
           <button class="primary" type="submit">Unlock with master password</button>
           <button type="button" id="unlock-device">Unlock with device</button>
@@ -49,7 +49,6 @@
           <div class="row">
             <button type="button" id="load-demo">Add synthetic demo accounts</button>
             <span id="session-until" class="muted"></span>
-            <button type="button" id="lock">Lock</button>
           </div>
         </div>
         <table>
@@ -62,7 +61,7 @@
         <h2 id="entry-title">Add account</h2>
         <form id="entry-form" autocomplete="off" class="grid two">
           <input type="hidden" id="entry-id">
-          <label>Origin (exact: scheme, host, port)
+          <label>Origin (scheme, host, port; also offered on its subdomains)
             <input id="entry-origin" type="url" placeholder="https://example.com" required>
           </label>
           <label>Label (shown in the popup before unlock; avoid sensitive text)
@@ -70,6 +69,10 @@
           </label>
           <label>Username <input id="entry-username" type="text" autocomplete="off" spellcheck="false"></label>
           <label>Password <input id="entry-password" type="password" autocomplete="new-password" required></label>
+          <p id="entry-fields-row" class="muted fields-row" hidden>
+            Remembered login fields: <code id="entry-fields"></code>
+            <button type="button" id="entry-forget-fields">Forget</button>
+          </p>
           <div class="row">
             <button class="primary" type="submit">Save account</button>
             <button type="button" id="entry-cancel">Clear</button>
@@ -85,6 +88,13 @@
           <button type="button" id="device-test">Test device unlock</button>
           <button type="button" id="device-remove" class="danger">Remove device unlock</button>
         </div>
+      </div>
+
+      <div class="card">
+        <h2>Settings</h2>
+        <label class="check"><input type="checkbox" id="set-stay"> Stay unlocked for 1 hour after unlocking</label>
+        <p class="muted">Keeps only the vault key in browser memory (never on disk, cleared when Chrome quits) so the popup
+          can fill without asking again. The hour is not extended by use; The popup's Lock link ends it early.</p>
       </div>
 
       <div class="card">

@@ -13,6 +13,7 @@
 //     password: { kdf: "PBKDF2-SHA-256", iterations, salt, iv, wrapped },
 //     webauthn: { credentialId, prfSalt, hkdfSalt, iv, wrapped, ... }   (optional)
 //   },
+//   settings: { stayUnlocked }       // optional, non-secret; authenticated like the index
 //   data: { iv, ct }                 // AES-256-GCM(vault key, {entries:[...]})
 // }
 //
@@ -25,7 +26,7 @@ import {
   CONTEXT_ID, PBKDF2_ITERATIONS, generateVaultKey, derivePasswordKek, derivePrfKek,
   wrapVaultKey, unwrapVaultKey, encryptJson, decryptJson, sha256B64,
 } from "./crypto.js";
-import { toWebOrigin } from "./origin.js";
+import { toWebOrigin, candidateOrigins, originMatch } from "./origin.js";
 import { VAULT_STORAGE_KEY } from "./storage.js";
 
 export const FORMAT = 1;
@@ -42,8 +43,11 @@ export class VaultError extends Error {
 
 const passwordSlotAad = (vaultId, iterations) => `${CONTEXT_ID}|slot|password|${vaultId}|pbkdf2-sha256|${iterations}`;
 const webauthnSlotAad = (vaultId, credentialId) => `${CONTEXT_ID}|slot|webauthn-prf|${vaultId}|${credentialId}`;
+// Settings are appended only when present, so vaults created before settings existed still
+// decrypt. Once written, removing or editing them changes the AAD and fails authentication.
+const settingsAad = (record) => (record.settings ? `|settings|${JSON.stringify([["stayUnlocked", record.settings.stayUnlocked === true]])}` : "");
 const dataAad = (record) =>
-  `${CONTEXT_ID}|data|${record.vaultId}|${JSON.stringify([record.index.tagSalt, record.index.entries.map((e) => [e.id, e.tag, e.label])])}`;
+  `${CONTEXT_ID}|data|${record.vaultId}|${JSON.stringify([record.index.tagSalt, record.index.entries.map((e) => [e.id, e.tag, e.label])])}${settingsAad(record)}`;
 
 // ---- loading / validation ----
 
@@ -53,6 +57,9 @@ export async function loadRecord(area) {
   if (!record || record.format !== FORMAT || typeof record.vaultId !== "string" || !record.slots?.password || !record.data || !Array.isArray(record.index?.entries)) {
     throw new VaultError("bad-format", "Stored vault is not in a recognized format.");
   }
+  if (record.settings !== undefined && (typeof record.settings !== "object" || record.settings === null)) {
+    throw new VaultError("bad-format", "Stored vault settings are not in a recognized format.");
+  }
   return record;
 }
 
@@ -60,12 +67,39 @@ async function originTag(tagSalt, origin) {
   return sha256B64(fromB64(tagSalt), new Uint8Array([0]), origin);
 }
 
-/** Index entries (id + label only) whose tag matches this exact origin. No unlock needed. */
+/**
+ * Accounts that may be offered on this page, from the index (no unlock needed): exact-origin
+ * matches first, then accounts saved for a parent domain (same scheme and port). Each result
+ * is { id, label, match: "exact"|"subdomain", savedOrigin }. `savedOrigin` comes from the page's
+ * own candidate list, so it reveals nothing beyond the hash match.
+ */
 export async function matchingAccounts(record, origin) {
-  const o = toWebOrigin(origin);
-  if (!o) return [];
-  const tag = await originTag(record.index.tagSalt, o);
-  return record.index.entries.filter((e) => e.tag === tag).map(({ id, label }) => ({ id, label }));
+  const out = [];
+  for (const c of candidateOrigins(origin)) {
+    const tag = await originTag(record.index.tagSalt, c.origin);
+    for (const e of record.index.entries) {
+      if (e.tag === tag) out.push({ id: e.id, label: e.label, match: c.match, savedOrigin: c.origin });
+    }
+  }
+  return out;
+}
+
+// ---- settings ----
+
+export const DEFAULT_SETTINGS = Object.freeze({ stayUnlocked: true });
+
+/** Settings with defaults applied. Only trustworthy after the vault has decrypted (AAD). */
+export function getSettings(record) {
+  return { stayUnlocked: typeof record.settings?.stayUnlocked === "boolean" ? record.settings.stayUnlocked : DEFAULT_SETTINGS.stayUnlocked };
+}
+
+/** Change settings (requires the unlocked vault key, since they are authenticated with the data). */
+export async function updateSettings(area, record, vaultKey, patch) {
+  const entries = await openEntries(record, vaultKey);
+  const next = { ...getSettings(record) };
+  if ("stayUnlocked" in patch) next.stayUnlocked = patch.stayUnlocked === true;
+  record.settings = next;
+  return saveEntries(area, record, vaultKey, entries);
 }
 
 // ---- entries ----
@@ -82,7 +116,44 @@ export function normalizeEntry(input, existingCount = 0) {
   const password = String(input.password ?? "");
   if (!password) throw new VaultError("bad-entry", "Password is required.");
   const label = String(input.label ?? "").trim().slice(0, 60) || `Account ${existingCount + 1}`;
-  return { id: input.id || newId(), origin, label, username, password, updatedAt: new Date().toISOString() };
+  const entry = { id: input.id || newId(), origin, label, username, password, updatedAt: new Date().toISOString() };
+  const fields = sanitizeFields(input.fields);
+  if (fields) entry.fields = fields;
+  return entry;
+}
+
+/**
+ * Remembered login-field descriptors: { username: {id}|{name}, password: {id}|{name} }.
+ * They come from the page, so they are length-limited and shape-checked; anything else → null.
+ * Stored only inside the encrypted entry.
+ */
+export function sanitizeFields(f) {
+  const one = (d) => {
+    if (!d || typeof d !== "object") return null;
+    if (typeof d.id === "string" && d.id.length > 0 && d.id.length <= 200) return { id: d.id };
+    if (typeof d.name === "string" && d.name.length > 0 && d.name.length <= 200) return { name: d.name };
+    return null;
+  };
+  const username = one(f?.username);
+  const password = one(f?.password);
+  return username && password ? { username, password } : null;
+}
+
+/**
+ * Remember the fields an account was just filled into (first successful fill only).
+ * No-op if the entry already has fields or the vault changed since `record` was read.
+ */
+export async function rememberFields(area, record, vaultKey, entryId, fields) {
+  const clean = sanitizeFields(fields);
+  if (!clean) return false;
+  const current = await loadRecord(area);
+  if (!current || current.updatedAt !== record.updatedAt) return false;
+  const entries = await openEntries(current, vaultKey);
+  const entry = entries.find((e) => e.id === entryId);
+  if (!entry || entry.fields) return false;
+  entry.fields = clean;
+  await saveEntries(area, current, vaultKey, entries);
+  return true;
 }
 
 /** Re-encrypt all entries and rebuild the authenticated index. Mutates and returns record. */
@@ -198,16 +269,16 @@ export async function deleteVault(area) {
 }
 
 /**
- * After unlock: fetch the chosen entry and require that its *decrypted* origin is exactly
- * the tab's origin. This is the authoritative check; the pre-unlock index match is only
- * for display.
+ * After unlock: fetch the chosen entry and require that its *decrypted* origin matches the
+ * tab: exactly, or as a parent domain with the same scheme and port. This is the authoritative
+ * check; the pre-unlock index match is only for display.
  */
 export async function entryForFill(record, vaultKey, entryId, tabOrigin) {
   const entries = await openEntries(record, vaultKey);
   const entry = entries.find((e) => e.id === entryId);
   if (!entry) throw new VaultError("no-entry", "Selected account is not in the vault.");
   const o = toWebOrigin(tabOrigin);
-  if (!o || entry.origin !== o) {
+  if (!o || !originMatch(entry.origin, o)) {
     throw new VaultError("origin-mismatch", `Selected account belongs to ${entry.origin}, not ${o ?? "this page"}. Nothing was filled.`);
   }
   return entry;

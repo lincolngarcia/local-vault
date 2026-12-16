@@ -4,6 +4,7 @@ import { memoryArea, VAULT_STORAGE_KEY } from "../../extension/lib/storage.js";
 import {
   createVault, loadRecord, unlockWithPassword, unlockWithPrf, addWebAuthnSlot, saveEntries,
   openEntries, normalizeEntry, matchingAccounts, entryForFill, changeMasterPassword, VaultError,
+  getSettings, updateSettings, rememberFields, sanitizeFields,
 } from "../../extension/lib/vault.js";
 import { DEMO_ENTRIES } from "../../extension/lib/demo-entries.js";
 import { randomBytes } from "../../extension/lib/bytes.js";
@@ -136,4 +137,60 @@ test("normalizeEntry validates origin and password", () => {
   const e = normalizeEntry({ origin: "https://x.test/login", username: "u", password: "p" }, 4);
   assert.equal(e.origin, "https://x.test");
   assert.equal(e.label, "Account 5");
+});
+
+test("subdomain matching: exact first, parent-domain accounts after; fill allowed only for real matches", async () => {
+  const { area, entries } = await demoVault();
+  const record = await loadRecord(area);
+  const found = await matchingAccounts(record, "http://login.localhost:8465/");
+  assert.deepEqual(found.map((a) => [a.label, a.match]), [["Dave (demo)", "exact"], ["Alice (demo)", "subdomain"], ["Bob (demo)", "subdomain"]]);
+  assert.equal(found[1].savedOrigin, "http://localhost:8465");
+  // Child accounts never show on the parent; other ports never match.
+  assert.deepEqual((await matchingAccounts(record, "http://localhost:8465")).map((a) => a.label), ["Alice (demo)", "Bob (demo)"]);
+  assert.deepEqual(await matchingAccounts(record, "http://login.localhost:8466"), [{ id: entries[2].id, label: "Carol (demo)", match: "subdomain", savedOrigin: "http://localhost:8466" }]);
+
+  const key = await unlockWithPassword(record, MASTER);
+  const alice = entries[0];
+  const dave = entries[3];
+  assert.equal((await entryForFill(record, key, alice.id, "http://login.localhost:8465")).username, "alice@example.test");
+  await assert.rejects(entryForFill(record, key, dave.id, "http://localhost:8465"), reject("origin-mismatch")); // child on parent
+  await assert.rejects(entryForFill(record, key, alice.id, "http://login.localhost:8466"), reject("origin-mismatch")); // port
+});
+
+test("settings default to stay-unlocked, are saved, and are authenticated", async () => {
+  const { area, entries } = await demoVault();
+  let record = await loadRecord(area);
+  assert.equal(getSettings(record).stayUnlocked, true);
+  const key = await unlockWithPassword(record, MASTER);
+  await updateSettings(area, record, key, { stayUnlocked: false });
+  record = await loadRecord(area);
+  assert.equal(getSettings(record).stayUnlocked, false);
+  assert.deepEqual(await openEntries(record, key), entries);
+  // Flipping or deleting the stored setting is detected after unlock.
+  const flipped = structuredClone(record);
+  flipped.settings.stayUnlocked = true;
+  await assert.rejects(openEntries(flipped, key), reject("tampered"));
+  const removed = structuredClone(record);
+  delete removed.settings;
+  await assert.rejects(openEntries(removed, key), reject("tampered"));
+});
+
+test("remembered fields: sanitized, stored encrypted, learned once, kept by normalizeEntry", async () => {
+  const { area, entries } = await demoVault();
+  let record = await loadRecord(area);
+  const key = await unlockWithPassword(record, MASTER);
+  const alice = entries[0];
+  assert.equal(await rememberFields(area, record, key, alice.id, { username: { id: "email" }, password: { bogus: 1 } }), false, "malformed");
+  assert.equal(await rememberFields(area, record, key, alice.id, { username: { id: "email" }, password: { id: "password" } }), true);
+  record = await loadRecord(area);
+  const learned = (await openEntries(record, key)).find((e) => e.id === alice.id);
+  assert.deepEqual(learned.fields, { username: { id: "email" }, password: { id: "password" } });
+  assert.ok(!area._raw.get("lv1.vault").includes('"email"'), "field ids are inside the ciphertext");
+  // Only the first fill teaches; a stale record is ignored.
+  assert.equal(await rememberFields(area, record, key, alice.id, { username: { id: "x" }, password: { id: "y" } }), false);
+  assert.equal(await rememberFields(area, { ...record, updatedAt: "old" }, key, entries[1].id, { username: { id: "a" }, password: { id: "b" } }), false);
+  // Editing the entry keeps (or clears) them.
+  assert.deepEqual(normalizeEntry(learned).fields, learned.fields);
+  assert.equal(normalizeEntry({ ...learned, fields: null }).fields, undefined);
+  assert.equal(sanitizeFields({ username: { id: "a".repeat(201) }, password: { id: "p" } }), null);
 });

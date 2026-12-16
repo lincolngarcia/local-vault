@@ -3,6 +3,7 @@
 # matching (scheme + host + port) can be demonstrated:
 #   http://localhost:8465  (two synthetic accounts: alice, bob)
 #   http://localhost:8466  (one synthetic account: carol; preselected)
+#   http://login.localhost:8465  (subdomain: dave exact + alice/bob via the parent domain)
 # Static files only. This is the demo *website*, not part of the vault; the vault
 # lives entirely inside the extension.
 set -eu

@@ -54,13 +54,17 @@ function requireUserVerified(authData, what) {
 function mapDomError(e) {
   if (e instanceof DeviceUnlockError) return e;
   if (e?.name === "NotAllowedError") return new DeviceUnlockError("cancelled", "Device verification was cancelled or timed out.");
+  if (e?.name === "AbortError") return new DeviceUnlockError("aborted", "Device verification was stopped.");
   if (e?.name === "InvalidStateError") return new DeviceUnlockError("invalid-state", "This authenticator already has a credential for this vault.");
   if (e?.name === "SecurityError") return new DeviceUnlockError("security", "WebAuthn is not allowed in this context.");
   return new DeviceUnlockError("webauthn", `Device verification failed (${e?.name ?? "error"}).`);
 }
 
-/** Ask the authenticator for PRF(prfSalt) with user verification. Returns 32 bytes. */
-export async function evaluatePrf({ credentialId, prfSalt, transports }) {
+/**
+ * Ask the authenticator for PRF(prfSalt) with user verification. Returns 32 bytes.
+ * `signal` (optional) lets the caller stop a pending prompt.
+ */
+export async function evaluatePrf({ credentialId, prfSalt, transports }, { signal } = {}) {
   let cred;
   try {
     cred = await navigator.credentials.get({
@@ -71,6 +75,7 @@ export async function evaluatePrf({ credentialId, prfSalt, transports }) {
         timeout: TIMEOUT_MS,
         extensions: { prf: { eval: { first: fromB64(prfSalt) } } },
       },
+      ...(signal ? { signal } : {}),
     });
   } catch (e) {
     throw mapDomError(e);

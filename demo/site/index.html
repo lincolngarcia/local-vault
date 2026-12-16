@@ -10,8 +10,8 @@
   <h1>Sign in</h1>
   <p>A single, clear login form. The extension should fill and submit it.</p>
   <form data-demo-login method="post" action="/login">
-    <label>Email <input name="username" type="email" autocomplete="username"></label>
-    <label>Password <input name="password" type="password" autocomplete="current-password"></label>
+    <label>Email <input id="email" name="username" type="email" autocomplete="username"></label>
+    <label>Password <input id="password" name="password" type="password" autocomplete="current-password"></label>
     <button type="submit">Sign in</button>
   </form>
   <div id="result" role="status"></div>
@@ -20,6 +20,7 @@
     <a href="ambiguous.html">two login forms</a>
     <a href="signup.html">sign-up form</a>
     <a href="external-action.html">form posts to another origin</a>
+    <br>Other: <a href="delayed.html">login form that appears after 1.5 s</a>
   </nav>
   <script src="demo.js"></script>
 </body>

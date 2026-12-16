@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- C: Vault door. Mint tile, dark round door with a dial and a handle. -->
+  <rect width="128" height="128" rx="28" fill="#0ffa8c"/>
+  <circle cx="64" cy="64" r="48" fill="#03251a"/>
+  <circle cx="64" cy="64" r="30" fill="none" stroke="#0ffa8c" stroke-width="7"/>
+  <g stroke="#0ffa8c" stroke-width="7" stroke-linecap="round">
+    <path d="M64 34v12M64 82v12M34 64h12M82 64h12"/>
+  </g>
+  <circle cx="64" cy="64" r="8" fill="#0ffa8c"/>
+</svg>

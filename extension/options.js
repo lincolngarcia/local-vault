@@ -1,6 +1,6 @@
 // Options page: create the vault, manage accounts, enroll device unlock, change the
 // master password. While unlocked, the vault key and decrypted entries live in this page's
-// memory. With "Stay unlocked" the vault key is also cached in RAM-only chrome.storage.session
+// memory. With the "Stay unlocked" setting on, the vault key is also cached in RAM-only chrome.storage.session
 // for 1 hour (lib/session.js), shared with the popup. Otherwise the page locks after 5 idle
 // minutes. Lock, closing the tab, and session expiry all drop the page's copy.
 import { applyBrand } from "./lib/brand.js";
@@ -9,10 +9,12 @@ import { startSession as startSharedSession, resumeSession, sessionInfo, endSess
 import {
   loadRecord, createVault, unlockWithPassword, unlockWithPrf, openEntries, saveEntries, normalizeEntry,
   addWebAuthnSlot, removeWebAuthnSlot, changeMasterPassword, deleteVault, VaultError, MIN_MASTER_PASSWORD_LENGTH,
+  getSettings, updateSettings,
 } from "./lib/vault.js";
 import { PBKDF2_ITERATIONS } from "./lib/crypto.js";
 import { prfAvailability, enrollPrfCredential, evaluatePrf, DeviceUnlockError } from "./lib/webauthn.js";
 import { DEMO_ENTRIES } from "./lib/demo-entries.js";
+import { requestSiteAccess, pruneSiteAccess, grantedSitePatterns } from "./lib/site-access.js";
 import { wipe } from "./lib/bytes.js";
 
 const $ = (id) => document.getElementById(id);
@@ -72,6 +74,7 @@ async function render() {
 function renderUnlocked() {
   const { entries, record } = session;
   $("count").textContent = `(${entries.length})`;
+  $("set-stay").checked = getSettings(record).stayUnlocked;
   $("session-until").textContent = session.expiresAt
     ? `Unlocked until ${new Date(session.expiresAt).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}`
     : "";
@@ -114,6 +117,7 @@ async function renderDiagnostics(record) {
     ["Platform authenticator", String(prf.platformAuthenticator ?? "unknown")],
     ["Storage access level", access ? Object.entries(access).map(([k, v]) => `${k}: ${v}`).join("; ") : "unknown"],
     ["Storage key", VAULT_STORAGE_KEY],
+    ["Site access (badge)", (await grantedSitePatterns()).join(", ") || "none"],
   ];
   $("diag").replaceChildren(...items.flatMap(([k, v]) => [Object.assign(document.createElement("dt"), { textContent: k }), Object.assign(document.createElement("dd"), { textContent: v })]));
 }
@@ -137,9 +141,20 @@ async function persist(entries) {
 
 // ---- entry form ----
 
+/** Remembered login fields of the entry being edited (kept unless the user clicks Forget). */
+let editingFields = null;
+const describeField = (d) => (d?.id ? `#${d.id}` : d?.name ? `name="${d.name}"` : "?");
+
+function showEditingFields() {
+  $("entry-fields-row").hidden = !editingFields;
+  if (editingFields) $("entry-fields").textContent = `${describeField(editingFields.username)} → ${describeField(editingFields.password)}`;
+}
+
 function clearEntryForm() {
   for (const id of ["entry-id", "entry-origin", "entry-label", "entry-username", "entry-password"]) $(id).value = "";
   $("entry-title").textContent = "Add account";
+  editingFields = null;
+  showEditingFields();
 }
 
 function fillEntryForm(e) {
@@ -149,7 +164,16 @@ function fillEntryForm(e) {
   $("entry-username").value = e.username;
   $("entry-password").value = e.password;
   $("entry-title").textContent = "Edit account";
+  editingFields = e.fields ?? null;
+  showEditingFields();
   $("entry-origin").focus();
+}
+
+/** Tell the user whether the toolbar badge will work for these sites. */
+function reportSiteAccess(access, savedText) {
+  access.then((granted) => {
+    if (!granted) msg("warn", `${savedText} Site access was not granted, so the toolbar badge won't light up there. Filling still works from the toolbar icon.`);
+  });
 }
 
 async function onSaveEntry(ev) {
@@ -160,10 +184,15 @@ async function onSaveEntry(ev) {
     const entry = normalizeEntry({
       id, origin: $("entry-origin").value, label: $("entry-label").value,
       username: $("entry-username").value, password: $("entry-password").value,
+      fields: editingFields,
     }, others.length);
+    // Started before any await: Chrome only shows the prompt during the click's user gesture.
+    const access = requestSiteAccess([entry.origin]);
     await persist([...others, entry]);
+    await pruneSiteAccess(session.entries);
     clearEntryForm();
     msg("ok", `Saved account for ${entry.origin}.`);
+    reportSiteAccess(access, `Saved account for ${entry.origin}.`);
   } catch (e) { msg("err", errText(e)); }
 }
 
@@ -171,16 +200,43 @@ async function deleteEntry(id) {
   const e = session.entries.find((x) => x.id === id);
   if (!e || !confirm(`Delete "${e.label}" for ${e.origin}?`)) return;
   await persist(session.entries.filter((x) => x.id !== id));
+  await pruneSiteAccess(session.entries); // drop site access no remaining account needs
   msg("ok", "Account deleted.");
 }
 
 async function onLoadDemo() {
+  const access = requestSiteAccess(DEMO_ENTRIES.map((d) => d.origin)); // during the click's gesture
   const have = new Set(session.entries.map((e) => `${e.origin} ${e.username}`));
   const add = DEMO_ENTRIES.filter((d) => !have.has(`${d.origin} ${d.username}`));
   const entries = [...session.entries];
   for (const d of add) entries.push(normalizeEntry(d, entries.length));
   await persist(entries);
-  msg("ok", add.length ? `Added ${add.length} synthetic demo account(s). Run demo/serve.sh and open http://localhost:8465/` : "Demo accounts are already present.");
+  const text = add.length ? `Added ${add.length} synthetic demo account(s). Run demo/serve.sh and open http://localhost:8465/` : "Demo accounts are already present.";
+  msg("ok", text);
+  reportSiteAccess(access, text);
+}
+
+// ---- settings ----
+
+/** Turning "stay unlocked" on starts a session now; turning it off ends the live one. */
+async function onToggleStay() {
+  const on = $("set-stay").checked;
+  try {
+    await updateSettings(area, session.record, session.vaultKey, { stayUnlocked: on });
+    if (on) {
+      session.expiresAt = (await startSharedSession(sessionArea, session.record, session.vaultKey)).expiresAt;
+    } else {
+      session.expiresAt = null; // fall back to this page's 5-minute idle lock
+      await endSession(sessionArea);
+    }
+    armTimer();
+    renderUnlocked();
+    renderDiagnostics(session.record);
+    msg("ok", on ? "Stay unlocked is on: unlocked for the next hour." : "Stay unlocked is off. Each fill will ask to unlock.");
+  } catch (e) {
+    $("set-stay").checked = !on;
+    msg("err", errText(e));
+  }
 }
 
 // ---- setup / unlock ----
@@ -206,8 +262,8 @@ async function onUnlockPassword(ev) {
   try {
     msg("info", "Unlocking…");
     const record = await loadRecord(area);
-    await openVaultView(record, await unlockWithPassword(record, pw, { extractable: true }), { remember: $("unlock-stay").checked });
-    msg("ok", "Unlocked with master password.");
+    await openVaultView(record, await unlockWithPassword(record, pw, { extractable: true }), { remember: getSettings(record).stayUnlocked });
+    msg("", "");
   } catch (e) { msg("err", errText(e)); }
 }
 
@@ -218,8 +274,8 @@ async function onUnlockDevice() {
     const out = await evaluatePrf(record.slots.webauthn);
     let key;
     try { key = await unlockWithPrf(record, out, { extractable: true }); } finally { wipe(out); }
-    await openVaultView(record, key, { remember: $("unlock-stay").checked });
-    msg("ok", "Unlocked with device verification.");
+    await openVaultView(record, key, { remember: getSettings(record).stayUnlocked });
+    msg("", "");
   } catch (e) { msg("err", errText(e)); }
 }
 
@@ -300,6 +356,7 @@ async function onDeleteVault(ev) {
     await unlockWithPassword(record, pw);
     await deleteVault(area);
     await endSession(sessionArea);
+    await pruneSiteAccess([]);
     showDeleteConfirm(false);
     lock();
     msg("ok", "Vault deleted.");
@@ -317,12 +374,13 @@ async function init() {
   $("unlock-device").addEventListener("click", onUnlockDevice);
   $("entry-form").addEventListener("submit", onSaveEntry);
   $("entry-cancel").addEventListener("click", clearEntryForm);
+  $("entry-forget-fields").addEventListener("click", () => { editingFields = null; showEditingFields(); msg("info", "Remembered fields will be forgotten when you save."); });
   $("load-demo").addEventListener("click", onLoadDemo);
-  $("lock").addEventListener("click", () => { lock({ endShared: true }); msg("info", "Locked."); });
   $("device-enroll").addEventListener("click", onEnroll);
   $("device-test").addEventListener("click", onTestDevice);
   $("device-remove").addEventListener("click", onRemoveDevice);
   $("change-form").addEventListener("submit", onChangePassword);
+  $("set-stay").addEventListener("change", onToggleStay);
   $("delete-vault").addEventListener("click", () => showDeleteConfirm(true));
   $("delete-cancel").addEventListener("click", () => showDeleteConfirm(false));
   $("delete-form").addEventListener("submit", onDeleteVault);
@@ -358,7 +416,6 @@ async function resumeIfUnlocked() {
     if (!key) return;
     try {
       await openVaultView(record, key, { expiresAt: info.expiresAt });
-      msg("ok", "Unlocked (remembered session).");
     } catch {
       await endSession(sessionArea); // cached key no longer opens the vault
       session = null;

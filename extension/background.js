@@ -1,17 +1,28 @@
 // Service worker. Kept deliberately small: it never uses the vault key and never sees the
-// master password, PRF output or credentials (it reads the session record only to check expiry). Its jobs: lock storage down to trusted extension
-// contexts, open setup on first install, and wipe an expired "stay unlocked" session
-// on time even if no extension page is open to notice.
-import { restrictStorageToTrustedContexts } from "./lib/storage.js";
+// master password, PRF output or credentials (it reads the session record only to check expiry).
+// Jobs:
+//   - lock storage down to trusted extension contexts; open setup on first install
+//   - wipe an expired "stay unlocked" session on time
+//   - register the login-field detector for the sites the user granted, and badge the
+//     toolbar icon with the number of matching accounts when a password field is visible
+import { restrictStorageToTrustedContexts, chromeLocalArea } from "./lib/storage.js";
 import { SESSION_STORAGE_KEY } from "./lib/session.js";
+import { loadRecord, matchingAccounts } from "./lib/vault.js";
+import { toWebOrigin } from "./lib/origin.js";
+import { APP_NAME } from "./lib/brand.js";
 
 const EXPIRY_ALARM = "lv1-session-expiry";
+const DETECTOR_ID = "lv1-detect";
+const BADGE_BG = "#0ffa8c";
+const BADGE_FG = "#03251a";
 
 async function harden() {
   const report = await restrictStorageToTrustedContexts();
   // storage.session is in-memory only; this is a diagnostic shown on the options page.
   try { await chrome.storage.session.set({ "lv1.storageAccess": report }); } catch { /* ignore */ }
 }
+
+// ---- session expiry ----
 
 /** Schedule (or cancel) the wipe for the current session's fixed expiry time. */
 async function scheduleExpiry(expiresAt) {
@@ -31,9 +42,57 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
   if (s && s.expiresAt <= Date.now() + 1000) await chrome.storage.session.remove(SESSION_STORAGE_KEY);
 });
 
+// ---- login-field detection and toolbar badge ----
+
+/** Register the detector for exactly the granted http(s) host patterns (or remove it). */
+async function syncDetector() {
+  try {
+    const { origins = [] } = await chrome.permissions.getAll();
+    const matches = origins.filter((o) => /^https?:\/\//.test(o));
+    const existing = await chrome.scripting.getRegisteredContentScripts({ ids: [DETECTOR_ID] });
+    if (matches.length === 0) {
+      if (existing.length) await chrome.scripting.unregisterContentScripts({ ids: [DETECTOR_ID] });
+      return;
+    }
+    const script = { id: DETECTOR_ID, js: ["content/detect.js"], matches, runAt: "document_idle", allFrames: false, persistAcrossSessions: true };
+    if (existing.length) await chrome.scripting.updateContentScripts([script]);
+    else await chrome.scripting.registerContentScripts([script]);
+  } catch { /* best effort; filling does not depend on it */ }
+}
+
+async function setBadge(tabId, count) {
+  const text = count > 0 ? String(count) : "";
+  // Title and colors first; the badge text is the visible signal, so it changes last.
+  await chrome.action.setTitle({ tabId, title: text ? `${APP_NAME}: ${count} saved account${count === 1 ? "" : "s"} for this site` : APP_NAME });
+  if (text) {
+    await chrome.action.setBadgeBackgroundColor({ tabId, color: BADGE_BG });
+    await chrome.action.setBadgeTextColor?.({ tabId, color: BADGE_FG });
+  }
+  await chrome.action.setBadgeText({ tabId, text });
+}
+
+chrome.runtime.onMessage.addListener((msg, sender) => {
+  // Only our own detector, in a tab's top frame. The origin comes from Chrome (sender),
+  // never from the message.
+  if (sender.id !== chrome.runtime.id || !sender.tab || sender.frameId !== 0 || msg?.type !== "lv1-login-fields") return;
+  const origin = toWebOrigin(sender.origin ?? sender.tab.url ?? "");
+  (async () => {
+    let count = 0;
+    if (msg.present === true && origin) {
+      const record = await loadRecord(chromeLocalArea()).catch(() => null);
+      if (record) count = (await matchingAccounts(record, origin)).length;
+    }
+    await setBadge(sender.tab.id, count);
+  })().catch(() => {});
+});
+
+chrome.permissions.onAdded.addListener(syncDetector);
+chrome.permissions.onRemoved.addListener(syncDetector);
+
 chrome.runtime.onInstalled.addListener(async ({ reason }) => {
   await harden();
+  await syncDetector();
   if (reason === chrome.runtime.OnInstalledReason.INSTALL) chrome.runtime.openOptionsPage();
 });
-chrome.runtime.onStartup.addListener(harden);
+chrome.runtime.onStartup.addListener(async () => { await harden(); await syncDetector(); });
 harden();

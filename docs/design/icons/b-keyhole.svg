@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- B: Keyhole. Dark tile, big mint keyhole: the boldest shape at 16 px. -->
+  <rect width="128" height="128" rx="28" fill="#03251a"/>
+  <circle cx="64" cy="50" r="24" fill="#0ffa8c"/>
+  <path d="M51 62h26l9 44H42z" fill="#0ffa8c"/>
+</svg>
