@@ -310,11 +310,20 @@ rejected; for example, the account-index trade-off or the popup-vs-window decisi
   same scheme and port are required, matches are never preselected, they are labelled with the parent domain,
   and the user must choose one. Without the Public Suffix List, the extension cannot recognize shared-hosting
   suffixes (such as `github.io`). An account saved for such a suffix would be offered on every site under it.
-- **Automatic device unlock removes one confirmation.** With one exact match, opening the popup and
-  passing Touch ID (or a PIN) is enough to fill and submit; there is no separate "Fill & sign in" click.
-  The OS verification prompt is the confirmation. It never runs on page load, never for parent-domain or
-  ambiguous matches, and the page and origin checks run exactly as for a click. The automated test checks
-  that it starts and can be stopped; the successful auto-submit needs the manual test in section 3.
+- **Automatic popup and device unlock remove the user's click (a deliberate change from the original
+  brief).** On a granted site, when a password field appears, the service worker opens the popup once
+  per page (`chrome.action.openPopup`, only for the active tab of a focused window). With one exact
+  match and device unlock set up, the popup starts device verification at once, and passing Touch ID
+  (or a PIN) fills and submits. So a sign-in can now begin on page load; the OS verification prompt is
+  the only confirmation. This departs from the brief's "never automatically fill or submit on page load"
+  and "use the active tab only after the user clicks"; the popup reaches the page through the per-site
+  host permission instead of `activeTab`. Limits: never for parent-domain or ambiguous matches, never
+  without a fresh user verification, never on sites the user did not grant, and the page and origin
+  checks run exactly as for a click. A malicious page cannot trigger a fill without that verification,
+  but it can make the prompt appear (prompt fatigue). The options page also asks for device verification
+  as soon as it opens locked; typing the master password stops that prompt. The automated test checks
+  that the popup opens, that device unlock starts and can be stopped, and that the options page unlocks
+  by itself; the successful auto-submit needs the manual test in section 3.
 - **The metadata index leaks:** the number of accounts, which accounts share a site (equal tags; for
   example, Alice and Bob in the dump), labels, and, through dictionary tests, *which popular sites* you use.
 - **No protection against live malware** in the browser or OS, a malicious extension with

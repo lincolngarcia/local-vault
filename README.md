@@ -43,7 +43,10 @@ needs a manual check with a real authenticator. See the [report](docs/report.md)
    via the parent domain), and <http://127.0.0.1:8465/> (different origin, no accounts).
 
 When you save an account, Chrome asks to allow that site. If you allow it, the
-toolbar icon shows a mint badge with the number of matching accounts whenever a password field appears there.
+toolbar icon shows a mint badge with the number of matching accounts whenever a password field appears there,
+and the popup opens by itself (once per page, in the focused window). With device unlock set up and a single
+exact match, that means the Touch ID / PIN prompt appears right away and you are signed in once you verify.
+The options page likewise asks for device verification as soon as it opens locked.
 After an account's first successful sign-in, the extension remembers which form fields it used (inside the
 encrypted entry). That lets it fill pages with several login forms; see the two-form demo page.
 

@@ -557,6 +557,20 @@ async function badgePhase() {
       await expectBadge("http://login.localhost:8465/", "3"); // Dave exact + Alice/Bob via parent
     });
 
+    await step("Popup opens by itself when a login form appears on a site with saved accounts", async () => {
+      const isPopup = (t) => t.url() === `chrome-extension://${opt.url().split("/")[2]}/popup.html`;
+      for (const t of browser.targets().filter(isPopup)) await (await t.asPage())?.close().catch(() => {});
+      await site.bringToFront();
+      const targetP = browser.waitForTarget(isPopup, { timeout: 8000 });
+      await site.goto(`${B}/`);
+      const popup = await (await targetP).asPage();
+      await popup.waitForFunction(() => document.getElementById("origin").textContent === "http://localhost:8466", { timeout: 8000 });
+      assert.equal(await popup.$eval("#account-name", (e) => e.textContent), "Carol (demo)");
+      assert.ok((await site.$$eval("input", (els) => els.map((e) => e.value))).every((v) => v === ""), "opening the popup fills nothing by itself (no device unlock here)");
+      await shot(popup, "20-popup-opened-automatically");
+      await popup.close().catch(() => {});
+    });
+
     await step("No badge where site access was not granted (127.0.0.1)", async () => {
       await site.goto("http://127.0.0.1:8465/");
       await sleep(1200);

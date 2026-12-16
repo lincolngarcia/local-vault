@@ -3,8 +3,9 @@
 // Jobs:
 //   - lock storage down to trusted extension contexts; open setup on first install
 //   - wipe an expired "stay unlocked" session on time
-//   - register the login-field detector for the sites the user granted, and badge the
-//     toolbar icon with the number of matching accounts when a password field is visible
+//   - register the login-field detector for the sites the user granted, badge the toolbar
+//     icon with the number of matching accounts when a password field is visible, and open
+//     the popup once per page when that happens (the popup decides whether to unlock)
 import { restrictStorageToTrustedContexts, chromeLocalArea } from "./lib/storage.js";
 import { SESSION_STORAGE_KEY } from "./lib/session.js";
 import { loadRecord, matchingAccounts } from "./lib/vault.js";
@@ -71,6 +72,23 @@ async function setBadge(tabId, count) {
   await chrome.action.setBadgeText({ tabId, text });
 }
 
+// Tabs whose current page already had the popup opened for it (tabId -> documentId).
+const autoOpened = new Map();
+chrome.tabs.onRemoved.addListener((tabId) => autoOpened.delete(tabId));
+
+/**
+ * Open the toolbar popup for a login page with saved accounts: once per page (document), and only
+ * for the active tab of a focused window. Chrome refuses otherwise; that is fine, the badge stays.
+ */
+async function autoOpenPopup(sender) {
+  const { tab, documentId } = sender;
+  if (!tab.active || autoOpened.get(tab.id) === (documentId ?? tab.url)) return;
+  const win = await chrome.windows.get(tab.windowId);
+  if (!win.focused) return;
+  autoOpened.set(tab.id, documentId ?? tab.url);
+  await chrome.action.openPopup({ windowId: tab.windowId });
+}
+
 chrome.runtime.onMessage.addListener((msg, sender) => {
   // Only our own detector, in a tab's top frame. The origin comes from Chrome (sender),
   // never from the message.
@@ -83,6 +101,7 @@ chrome.runtime.onMessage.addListener((msg, sender) => {
       if (record) count = (await matchingAccounts(record, origin)).length;
     }
     await setBadge(sender.tab.id, count);
+    if (count > 0) await autoOpenPopup(sender);
   })().catch(() => {});
 });
 
