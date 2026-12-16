@@ -10,7 +10,6 @@
 <body>
   <header class="appbar"><div class="appbar-inner"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l8 3v6c0 5.2-3.4 9.3-8 11-4.6-1.7-8-5.8-8-11V5z"/><rect x="8.5" y="10.5" width="7" height="6" rx="1.2"/><path d="M10 10.5V9a2 2 0 0 1 4 0v1.5"/></svg><h1><span data-brand>Local Vault</span> · manage vault</h1></div></header>
   <main>
-    <p class="muted">Prototype for a class project. Use synthetic accounts only.</p>
 
     <p id="msg" class="msg" role="status" aria-live="polite"></p>
 
@@ -34,6 +33,7 @@
       <h2>Unlock to manage accounts</h2>
       <form id="unlock-form" autocomplete="off" class="grid">
         <label>Master password <input id="unlock-pw" type="password" autocomplete="off"></label>
+        <label class="check"><input type="checkbox" id="unlock-stay" checked> Stay unlocked for 1 hour</label>
         <div class="row">
           <button class="primary" type="submit">Unlock with master password</button>
           <button type="button" id="unlock-device">Unlock with device</button>
@@ -48,6 +48,7 @@
           <h2>Saved accounts <span id="count" class="muted"></span></h2>
           <div class="row">
             <button type="button" id="load-demo">Add synthetic demo accounts</button>
+            <span id="session-until" class="muted"></span>
             <button type="button" id="lock">Lock</button>
           </div>
         </div>
@@ -96,9 +97,13 @@
       </div>
 
       <div class="card danger-zone">
-        <h2>Delete vault</h2>
-        <p class="muted">Permanently removes the encrypted vault and both key slots from this browser.</p>
+        <p><strong>Delete vault</strong> <span class="muted">Permanently removes the encrypted vault and both key slots from this browser.</span></p>
         <button type="button" id="delete-vault" class="danger">Delete vault…</button>
+        <form id="delete-form" class="delete-confirm" autocomplete="off" hidden>
+          <input id="delete-pw" type="password" autocomplete="off" placeholder="Master password to confirm" aria-label="Master password to confirm deletion" required>
+          <button type="submit" class="danger">Delete permanently</button>
+          <button type="button" id="delete-cancel">Cancel</button>
+        </form>
       </div>
     </section>
 

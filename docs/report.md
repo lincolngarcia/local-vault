@@ -27,7 +27,7 @@ enrollment, master-password changes, and deletion.
 
 The repository also contains a synthetic demo site (`demo/site/`). It has a normal login page and
 three pages built to trigger refusals. It is served on two loopback origins so exact-origin matching can be shown.
-Fifteen unit tests cover the crypto and vault layer. A fifteen-step end-to-end test drives the real extension in
+Twenty unit tests cover the crypto, vault and session layer. A nineteen-step end-to-end test drives the real extension in
 Chrome for Testing.
 
 **Size:** about 1,350 lines of extension JavaScript/HTML/CSS, using only the browser's WebCrypto
@@ -119,11 +119,25 @@ dictionary of popular sites. Labels are shown before unlock and are chosen by th
 edits it (for example, by copying one site's tag onto another entry) causes an authentication failure after unlock.
 In addition, the decrypted entry's real origin must equal the tab's origin before anything is filled.
 
-Secrets are never written anywhere else. The master password, PRF output, derived keys and
+Secrets are never written anywhere else. The master password, PRF output, key-encryption keys and
 decrypted entries live only in local variables for one button press. Inputs are cleared, and PRF
 buffers are zeroed after use. There is no `console` logging in the extension; an audit grep confirms
 this. Nothing secret appears in URLs (the demo site handles sign-in with a `submit` handler, not a
 GET query). The only place a site password leaves the extension is the login form it is filled into.
+
+**Remembered sessions ("Stay unlocked for 1 hour").** By default, a successful unlock caches the
+*vault key*, and only the vault key, in `chrome.storage.session` as `lv1.session`
+(`{vaultId, key, createdAt, expiresAt}`); the user can untick the checkbox to opt out. This storage
+area lives in RAM, is never written to disk, is cleared when the browser exits, and is restricted to
+trusted extension contexts. The session lasts a fixed **1 hour from unlock** and is not extended by use.
+Expiry is checked on every read, and a `chrome.alarms` alarm in the service worker wipes the record on
+time even if no page is open. The session is bound to the vault ID, a cached key is used only after
+it successfully decrypts the vault, and **Lock** (popup or options page) or deleting the vault ends
+the session immediately. While unlocked, the popup skips the method choice and shows "Unlocked until
+…" with a Lock link. The master password and PRF output are still never stored. I chose this over
+caching an encrypted master password (for example inside a token). Any key that could decrypt such a
+token would have to be stored beside it. The master password is also often reused elsewhere, and
+unlike a session it never expires.
 
 **Storage access.** The service worker calls `setAccessLevel({accessLevel: "TRUSTED_CONTEXTS"})`
 on `storage.local` and `storage.session`, so content scripts cannot read the vault record. Chrome's
@@ -133,7 +147,8 @@ screenshot 02). The extension also declares no persistent content scripts.
 
 ### 2.4 Form-handling defenses (T2, T3)
 
-- **Least privilege.** Permissions are `storage`, `activeTab` and `scripting`. There are **no host
+- **Least privilege.** Permissions are `storage`, `activeTab`, `scripting` and `alarms` (for session
+  expiry; no install warning). There are **no host
   permissions**. The extension can touch a page only after the user clicks its toolbar button
   (activeTab), and only that tab.
 - **Exact origin.** Accounts match on the URL parser's origin string, so `http://localhost:8465`,
@@ -160,18 +175,19 @@ screenshot 02). The extension also declares no persistent content scripts.
 
 ## 3. Testing
 
-**Unit tests** (`npm test`, Node's built-in test runner with WebCrypto): 15 tests, all passing. They
+**Unit tests** (`npm test`, Node's built-in test runner with WebCrypto): 20 tests, all passing. They
 cover: correct and wrong master passwords; correct and wrong PRF outputs; both slots opening the
 same single ciphertext; no plaintext in storage; exact-origin matching (port, scheme and host
 variants); detection of index tampering; refusal of an account for another origin; tampered slot
 metadata (iteration count changed, iteration count below the minimum, credential ID swapped) failing
-closed; master-password change preserving the device slot; non-extractable popup keys; and input
-validation.
+closed; master-password change preserving the device slot; non-extractable popup keys; input
+validation; and sessions (a resumed key works, expiry at exactly 1 hour with no extension by use, rejection
+of another vault's session, Lock, and no password in the cached record).
 
 **End-to-end** (`npm run test:e2e`): Puppeteer loads the *unmodified* extension into Chrome for
 Testing 159 and uses `page.triggerExtensionAction()`. That is a real toolbar click, so the real
 `activeTab` grant applies. Device unlock uses a CDP **virtual authenticator** (CTAP 2.1, internal
-transport, user verification, PRF). **15/15 steps pass** (`docs/evidence/e2e-results.md`):
+transport, user verification, PRF). **19/19 steps pass** (`docs/evidence/e2e-results.md`):
 
 1. Create vault; add synthetic accounts; enroll device unlock; "Test device unlock".
 2. Storage dump contains only ciphertext and slot metadata.
@@ -184,6 +200,11 @@ transport, user verification, PRF). **15/15 steps pass** (`docs/evidence/e2e-res
 8. Refusals: two login forms, sign-up form, form posting to another origin, and the same host with
    a different origin (`127.0.0.1`).
 9. The tab navigates to another origin after the popup opens: refused.
+10. **Stay unlocked:** after one sign-in the popup shows "Unlocked until…" and a second sign-in needs
+    no password. The options page resumes the same session. The session lasts exactly 1 hour, and the key never
+    appears in `chrome.storage.local`. With the box unticked, nothing is cached.
+11. Lock in the popup ends the session; an expired session is treated as locked and wiped.
+12. Deleting the vault requires the master password; a wrong one deletes nothing.
 
 **Manual test with a real authenticator.** *To do (author):* load `extension/` unpacked in Chrome,
 enroll device unlock with Touch ID (iCloud Keychain or Google Password Manager passkey), and confirm
@@ -234,6 +255,12 @@ rejected; for example, the account-index trade-off or the popup-vs-window decisi
 - **Visibility checks are heuristic.** A field with `opacity: 0`, or one covered by another element,
   still counts as visible. Shadow DOM and same-origin iframes are not searched, so those forms are
   refused rather than filled.
+- **A remembered session trades exposure for convenience.** For up to 1 hour the raw vault key sits in
+  the browser's memory (`chrome.storage.session`). Anything that can read the browser's memory, or run code in
+  the extension's own pages, can decrypt the vault during that window without the master password.
+  This is a deliberate, opt-out relaxation of the original "derived keys out of storage" requirement.
+  Content scripts and web pages still cannot read it, and it never reaches disk. There is no lock on
+  OS sleep or screen lock (that would need the `idle` permission).
 - **JavaScript strings cannot be wiped.** The master password and site password exist as immutable
   strings until garbage collection. Only byte buffers (PRF output) are zeroed.
 - **No online-guessing lockout** beyond PBKDF2's cost. Adding a delay counter would require storing state

@@ -39,7 +39,7 @@ That window runs the same flow for the same tab.
 ## Tests
 
 ```sh
-npm test                  # 15 unit tests: crypto, key slots, tamper detection, origin matching (no deps)
+npm test                  # 20 unit tests: crypto, key slots, tamper detection, origin matching, sessions (no deps)
 npm install               # dev only: Puppeteer
 npx puppeteer browsers install chrome
 npm run test:e2e          # real extension in Chrome for Testing + virtual PRF authenticator
@@ -54,9 +54,12 @@ npm run test:e2e          # real extension in Chrome for Testing + virtual PRF a
   HKDF-SHA-256 (separate salt and context) from the WebAuthn **PRF** output, with user verification required.
 - `chrome.storage.local` holds only the ciphertext, slot metadata, and a salted-hash account index.
   The index is authenticated as AES-GCM associated data. Storage is restricted to trusted extension contexts.
-- Permissions are `storage`, `activeTab` and `scripting`, with no host permissions. The extension fills only after a click, only
+- Permissions are `storage`, `activeTab`, `scripting` and `alarms`, with no host permissions. The extension fills only after a click, only
   in the top-level page, only if the exact origin matches at three separate checks, and only if there is one clear login form
   that submits to the same origin.
+
+- **Stay unlocked for 1 hour** (on by default, opt-out per unlock) caches only the vault key in RAM-only
+  `chrome.storage.session`. It expires 1 hour after unlock, and Lock ends it at once.
 
 Details, threat model and limitations: [docs/report.md](docs/report.md).
 
@@ -64,7 +67,7 @@ Details, threat model and limitations: [docs/report.md](docs/report.md).
 
 ```
 extension/          The Chrome MV3 extension (load this folder unpacked)
-  manifest.json     Permissions: storage, activeTab, scripting (no host permissions)
+  manifest.json     Permissions: storage, activeTab, scripting, alarms (no host permissions)
   _locales/en/      Product name strings
   lib/              Crypto, vault, storage, WebAuthn, origin, and page-action modules
 demo/

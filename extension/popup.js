@@ -1,13 +1,16 @@
 // Toolbar popup: pick account + unlock method, then ONE button does
 // unlock -> fill -> submit on the active tab. Nothing happens until the user clicks.
 //
-// Secrets handled here (master password, PRF output, vault key, decrypted entry) exist only
-// in local variables for the duration of one click and are never stored or logged.
+// Secrets handled here (master password, PRF output, decrypted entry) exist only in local
+// variables for the duration of one click and are never stored or logged. If the user
+// ticks "Stay unlocked", the vault key (only) is cached in RAM-only chrome.storage.session
+// for 1 hour (lib/session.js).
 // The decrypted password leaves the extension only as an argument to the injected
 // fill function, which places it into the page's login form.
 import { applyBrand } from "./lib/brand.js";
-import { chromeLocalArea } from "./lib/storage.js";
+import { chromeLocalArea, chromeSessionArea } from "./lib/storage.js";
 import { loadRecord, matchingAccounts, unlockWithPassword, unlockWithPrf, entryForFill, VaultError } from "./lib/vault.js";
+import { startSession, resumeSession, sessionInfo, endSession } from "./lib/session.js";
 import { toWebOrigin } from "./lib/origin.js";
 import { prfAvailability, evaluatePrf, DeviceUnlockError } from "./lib/webauthn.js";
 import { loginFormAction } from "./lib/page-actions.js";
@@ -15,6 +18,7 @@ import { wipe } from "./lib/bytes.js";
 
 const $ = (id) => document.getElementById(id);
 const area = chromeLocalArea();
+const sessionArea = chromeSessionArea();
 const params = new URLSearchParams(location.search);
 const detached = params.has("tabId"); // opened via "Open in window" for a specific tab
 
@@ -22,6 +26,7 @@ let tab = null;
 let origin = null;
 let pageReady = false;
 let deviceReady = false;
+let session = null; // { expiresAt } while a "stay unlocked" session is live
 
 function setMsg(el, kind, text) {
   el.className = `msg ${kind}`;
@@ -33,11 +38,24 @@ function selectedMethod() {
   return document.querySelector('input[name="method"]:checked').value;
 }
 
+const timeFmt = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
+
+/** Switch the form between "locked" (choose a method) and "unlocked" (just fill). */
+function showSession(info) {
+  session = info;
+  $("session-row").hidden = !info;
+  if (info) $("session-text").textContent = `Unlocked until ${timeFmt.format(info.expiresAt)}`;
+  $("method-set").hidden = Boolean(info);
+  $("stay-row").hidden = Boolean(info);
+  $("go").textContent = info ? "Fill & sign in" : "Unlock, fill & sign in";
+  refreshControls();
+}
+
 function refreshControls() {
   const method = selectedMethod();
-  $("master-row").hidden = method !== "password";
+  $("master-row").hidden = Boolean(session) || method !== "password";
   const haveAccount = Boolean($("account").value);
-  const methodOk = method === "password" || deviceReady;
+  const methodOk = Boolean(session) || method === "password" || deviceReady;
   $("go").disabled = !(pageReady && haveAccount && methodOk);
 }
 
@@ -67,6 +85,12 @@ async function init() {
   $("account").addEventListener("change", refreshControls);
   $("unlock-form").addEventListener("submit", onGo);
   $("popout-wrap").hidden = detached;
+  $("session-lock").addEventListener("click", async (e) => {
+    e.preventDefault();
+    await endSession(sessionArea);
+    showSession(null);
+    status("info", "Locked.");
+  });
 
   tab = await getTargetTab().catch(() => null);
   origin = toWebOrigin(tab?.url ?? "");
@@ -113,12 +137,16 @@ async function init() {
   $("method-device").disabled = !deviceReady;
   if (deviceReady) $("method-device").checked = true;
 
+  // A live "stay unlocked" session for this vault skips the unlock step.
+  const info = await sessionInfo(sessionArea);
+  showSession(info && info.vaultId === record.vaultId ? info : null);
+
   // Check the page for one clear login form before the user unlocks anything.
   const probe = await runOnPage({ mode: "probe", expectedOrigin: origin });
   pageReady = probe.status === "ready";
   if (!pageReady) setMsg($("page-msg"), probe.status === "no-access" ? "warn" : "err", probe.message);
   refreshControls();
-  if (selectedMethod() === "password" && !$("go").disabled) $("master").focus();
+  if (!session && selectedMethod() === "password" && !$("go").disabled) $("master").focus();
 }
 
 function friendlyError(e) {
@@ -132,23 +160,33 @@ async function onGo(event) {
   $("go").disabled = true;
   const entryId = $("account").value;
   const method = selectedMethod();
+  const stay = $("stay").checked;
   let vaultKey = null;
   let entry = null;
+  let usedSession = false;
   try {
     // Re-read the vault so the popup acts on what is stored now.
     const record = await loadRecord(area);
     if (!record) throw new VaultError("no-vault", "No vault.");
 
-    // 1. Unlock with the chosen method.
-    if (method === "password") {
+    // 1. Use the live session, or unlock with the chosen method. The key is extractable
+    //    only when it is about to be cached for "stay unlocked".
+    if (session) {
+      vaultKey = await resumeSession(sessionArea, record);
+      if (!vaultKey) {
+        showSession(null);
+        throw new VaultError("session-expired", "Your session has ended. Unlock again.");
+      }
+      usedSession = true;
+    } else if (method === "password") {
       status("info", "Unlocking…");
       const pw = $("master").value;
       $("master").value = "";
-      vaultKey = await unlockWithPassword(record, pw);
+      vaultKey = await unlockWithPassword(record, pw, { extractable: stay });
     } else {
       status("info", "Waiting for device verification…");
       const prfOutput = await evaluatePrf(record.slots.webauthn ?? {});
-      try { vaultKey = await unlockWithPrf(record, prfOutput); } finally { wipe(prfOutput); }
+      try { vaultKey = await unlockWithPrf(record, prfOutput, { extractable: stay }); } finally { wipe(prfOutput); }
     }
 
     // 2. The tab must still be on the same exact origin. The decrypted entry must belong to it.
@@ -156,7 +194,18 @@ async function onGo(event) {
     if (toWebOrigin(now.url ?? "") !== origin) {
       throw new VaultError("origin-changed", "The tab navigated away after you opened the popup. Nothing was filled.");
     }
-    entry = await entryForFill(record, vaultKey, entryId, origin);
+    try {
+      entry = await entryForFill(record, vaultKey, entryId, origin);
+    } catch (e) {
+      // A cached key that no longer opens the vault is useless: end the session.
+      if (usedSession && e instanceof VaultError && e.code === "tampered") { await endSession(sessionArea); showSession(null); }
+      throw e;
+    }
+    // The key has just proved it opens the vault; cache it if asked.
+    if (!usedSession && stay) {
+      showSession(await startSession(sessionArea, record, vaultKey));
+      $("go").disabled = true; // still mid-action; showSession() re-evaluated the button
+    }
 
     // 3. Fill and submit. The injected code re-checks origin and form before touching anything.
     status("info", "Filling…");

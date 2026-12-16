@@ -14,6 +14,16 @@ export function chromeLocalArea() {
   };
 }
 
+/** chrome.storage.session: RAM-only, cleared on browser exit. Used for "stay unlocked". */
+export function chromeSessionArea() {
+  const area = chrome.storage.session;
+  return {
+    async get(key) { return (await area.get(key))[key]; },
+    set(key, value) { return area.set({ [key]: value }); },
+    remove(key) { return area.remove(key); },
+  };
+}
+
 /** In-memory area for unit tests. Deep-copies like chrome.storage does (JSON round trip). */
 export function memoryArea() {
   const m = new Map();

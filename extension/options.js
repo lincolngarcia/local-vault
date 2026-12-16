@@ -1,8 +1,11 @@
 // Options page: create the vault, manage accounts, enroll device unlock, change the
-// master password. While unlocked, the vault key and decrypted entries live only in
-// this page's memory. They are dropped on Lock, after 5 idle minutes, and when the tab closes.
+// master password. While unlocked, the vault key and decrypted entries live in this page's
+// memory. With "Stay unlocked" the vault key is also cached in RAM-only chrome.storage.session
+// for 1 hour (lib/session.js), shared with the popup. Otherwise the page locks after 5 idle
+// minutes. Lock, closing the tab, and session expiry all drop the page's copy.
 import { applyBrand } from "./lib/brand.js";
-import { chromeLocalArea, VAULT_STORAGE_KEY } from "./lib/storage.js";
+import { chromeLocalArea, chromeSessionArea, VAULT_STORAGE_KEY } from "./lib/storage.js";
+import { startSession as startSharedSession, resumeSession, sessionInfo, endSession, SESSION_STORAGE_KEY } from "./lib/session.js";
 import {
   loadRecord, createVault, unlockWithPassword, unlockWithPrf, openEntries, saveEntries, normalizeEntry,
   addWebAuthnSlot, removeWebAuthnSlot, changeMasterPassword, deleteVault, VaultError, MIN_MASTER_PASSWORD_LENGTH,
@@ -14,11 +17,12 @@ import { wipe } from "./lib/bytes.js";
 
 const $ = (id) => document.getElementById(id);
 const area = chromeLocalArea();
+const sessionArea = chromeSessionArea();
 const IDLE_LOCK_MS = 5 * 60 * 1000;
 
 /** In-memory unlocked session; null when locked. */
-let session = null; // { record, vaultKey (extractable), entries }
-let idleTimer = null;
+let session = null; // { record, vaultKey (extractable), entries, expiresAt|null }
+let pageTimer = null;
 let prf = { available: false };
 
 function msg(kind, text) {
@@ -30,15 +34,26 @@ const errText = (e) => (e instanceof VaultError || e instanceof DeviceUnlockErro
 const canonical = (v) => JSON.stringify(v, (_k, x) =>
   x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : x);
 
+/** Shared session: lock at its fixed expiry. Page-only unlock: lock after 5 idle minutes. */
+function armTimer() {
+  clearTimeout(pageTimer);
+  if (!session) return;
+  if (session.expiresAt) {
+    pageTimer = setTimeout(() => { lock({ endShared: true }); msg("info", "Locked: the 1-hour session ended."); }, Math.max(0, session.expiresAt - Date.now()));
+  } else {
+    pageTimer = setTimeout(() => { lock(); msg("info", "Locked after 5 minutes of inactivity."); }, IDLE_LOCK_MS);
+  }
+}
 function bumpIdle() {
-  clearTimeout(idleTimer);
-  if (session) idleTimer = setTimeout(() => { lock(); msg("info", "Locked after 5 minutes of inactivity."); }, IDLE_LOCK_MS);
+  if (session && !session.expiresAt) armTimer();
 }
 
-function lock() {
+function lock({ endShared = false } = {}) {
+  if (endShared) endSession(sessionArea);
   session = null;
-  clearTimeout(idleTimer);
+  clearTimeout(pageTimer);
   clearEntryForm();
+  showDeleteConfirm(false);
   render();
 }
 
@@ -57,6 +72,9 @@ async function render() {
 function renderUnlocked() {
   const { entries, record } = session;
   $("count").textContent = `(${entries.length})`;
+  $("session-until").textContent = session.expiresAt
+    ? `Unlocked until ${new Date(session.expiresAt).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}`
+    : "";
   const rows = entries
     .slice()
     .sort((a, b) => a.origin.localeCompare(b.origin) || a.label.localeCompare(b.label))
@@ -100,10 +118,12 @@ async function renderDiagnostics(record) {
   $("diag").replaceChildren(...items.flatMap(([k, v]) => [Object.assign(document.createElement("dt"), { textContent: k }), Object.assign(document.createElement("dd"), { textContent: v })]));
 }
 
-async function startSession(record, vaultKey) {
-  const entries = await openEntries(record, vaultKey);
-  session = { record, vaultKey, entries };
-  bumpIdle();
+/** Show the unlocked view. With `remember`, also start the shared 1-hour session. */
+async function openVaultView(record, vaultKey, { remember = false, expiresAt = null } = {}) {
+  const entries = await openEntries(record, vaultKey); // proves the key before caching it
+  if (remember && !expiresAt) expiresAt = (await startSharedSession(sessionArea, record, vaultKey)).expiresAt;
+  session = { record, vaultKey, entries, expiresAt };
+  armTimer();
   await render();
 }
 
@@ -174,7 +194,7 @@ async function onSetup(ev) {
   try {
     msg("info", "Creating vault…");
     const { record, vaultKey } = await createVault(area, pw);
-    await startSession(record, vaultKey);
+    await openVaultView(record, vaultKey);
     msg("ok", "Vault created and unlocked. Add accounts below. Device unlock can be set up too.");
   } catch (e) { msg("err", errText(e)); }
 }
@@ -186,7 +206,7 @@ async function onUnlockPassword(ev) {
   try {
     msg("info", "Unlocking…");
     const record = await loadRecord(area);
-    await startSession(record, await unlockWithPassword(record, pw, { extractable: true }));
+    await openVaultView(record, await unlockWithPassword(record, pw, { extractable: true }), { remember: $("unlock-stay").checked });
     msg("ok", "Unlocked with master password.");
   } catch (e) { msg("err", errText(e)); }
 }
@@ -198,7 +218,7 @@ async function onUnlockDevice() {
     const out = await evaluatePrf(record.slots.webauthn);
     let key;
     try { key = await unlockWithPrf(record, out, { extractable: true }); } finally { wipe(out); }
-    await startSession(record, key);
+    await openVaultView(record, key, { remember: $("unlock-stay").checked });
     msg("ok", "Unlocked with device verification.");
   } catch (e) { msg("err", errText(e)); }
 }
@@ -257,12 +277,36 @@ async function onChangePassword(ev) {
   } catch (e) { msg("err", errText(e)); }
 }
 
-async function onDeleteVault() {
-  const answer = prompt('This cannot be undone. Type DELETE to remove the vault from this browser.');
-  if (answer !== "DELETE") return;
-  await deleteVault(area);
-  lock();
-  msg("ok", "Vault deleted.");
+function showDeleteConfirm(show) {
+  $("delete-form").hidden = !show;
+  $("delete-vault").hidden = show;
+  $("delete-pw").value = "";
+  if (show) $("delete-pw").focus();
+}
+
+/**
+ * Deleting requires the master password. It is validated by actually unwrapping the
+ * vault key from the password slot (PBKDF2 -> AES-GCM unwrap, whose auth tag fails for any
+ * other password). Nothing is compared against a stored hash, because there isn't one.
+ */
+async function onDeleteVault(ev) {
+  ev.preventDefault();
+  const pw = $("delete-pw").value;
+  $("delete-pw").value = "";
+  try {
+    msg("info", "Checking master password…");
+    const record = await loadRecord(area);
+    if (!record) throw new VaultError("no-vault", "There is no vault to delete.");
+    await unlockWithPassword(record, pw);
+    await deleteVault(area);
+    await endSession(sessionArea);
+    showDeleteConfirm(false);
+    lock();
+    msg("ok", "Vault deleted.");
+  } catch (e) {
+    msg("err", e instanceof VaultError && e.code === "wrong-password" ? "Wrong master password. The vault was not deleted." : errText(e));
+    $("delete-pw").focus();
+  }
 }
 
 async function init() {
@@ -274,15 +318,23 @@ async function init() {
   $("entry-form").addEventListener("submit", onSaveEntry);
   $("entry-cancel").addEventListener("click", clearEntryForm);
   $("load-demo").addEventListener("click", onLoadDemo);
-  $("lock").addEventListener("click", () => { lock(); msg("info", "Locked."); });
+  $("lock").addEventListener("click", () => { lock({ endShared: true }); msg("info", "Locked."); });
   $("device-enroll").addEventListener("click", onEnroll);
   $("device-test").addEventListener("click", onTestDevice);
   $("device-remove").addEventListener("click", onRemoveDevice);
   $("change-form").addEventListener("submit", onChangePassword);
-  $("delete-vault").addEventListener("click", onDeleteVault);
+  $("delete-vault").addEventListener("click", () => showDeleteConfirm(true));
+  $("delete-cancel").addEventListener("click", () => showDeleteConfirm(false));
+  $("delete-form").addEventListener("submit", onDeleteVault);
   for (const t of ["pointerdown", "keydown"]) document.addEventListener(t, bumpIdle, { passive: true });
   // Another extension page (or a reset) changed the vault: re-lock to avoid acting on stale state.
   chrome.storage.onChanged.addListener((changes, areaName) => {
+    // The shared session ended elsewhere (popup Lock, expiry alarm, another tab).
+    if (areaName === "session" && SESSION_STORAGE_KEY in changes && !changes[SESSION_STORAGE_KEY].newValue && session?.expiresAt) {
+      lock();
+      msg("info", "Locked: the session was ended.");
+      return;
+    }
     // Our own saves mutate session.record before writing it, so they compare equal here
     // (key order is not preserved by chrome.storage, hence the canonical form).
     if (areaName === "local" && VAULT_STORAGE_KEY in changes && session &&
@@ -292,7 +344,26 @@ async function init() {
     }
   });
   prf = await prfAvailability();
+  await resumeIfUnlocked();
   await render();
+}
+
+/** Pick up a live "stay unlocked" session started here or in the popup. */
+async function resumeIfUnlocked() {
+  try {
+    const record = await loadRecord(area);
+    const info = await sessionInfo(sessionArea);
+    if (!record || !info) return;
+    const key = await resumeSession(sessionArea, record, { extractable: true });
+    if (!key) return;
+    try {
+      await openVaultView(record, key, { expiresAt: info.expiresAt });
+      msg("ok", "Unlocked (remembered session).");
+    } catch {
+      await endSession(sessionArea); // cached key no longer opens the vault
+      session = null;
+    }
+  } catch { /* stay locked */ }
 }
 
 init();

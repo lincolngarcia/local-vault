@@ -12,10 +12,16 @@ th, td { text-align: left; padding: .4rem .35rem; border-bottom: 1px solid var(-
 td.origin-cell { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .82rem; }
 td.actions { text-align: right; white-space: nowrap; }
 td.actions button { padding: .25rem .5rem; font-size: .82rem; }
-.danger-zone { border-color: var(--err); }
+td.actions button + button { margin-left: .4rem; }
+.danger-zone { border-color: var(--err); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; padding: .7rem 1rem; }
+.danger-zone p { margin: 0; }
+.delete-confirm { display: flex; flex-wrap: wrap; gap: .5rem; width: 100%; }
+.delete-confirm input { flex: 1 1 14rem; width: auto; }
 dl { display: grid; grid-template-columns: max-content 1fr; gap: .3rem .9rem; margin: .5rem 0 0; font-size: .85rem; }
 dt { color: var(--muted); } dd { margin: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; word-break: break-all; }
 summary { cursor: pointer; font-weight: 500; }
 .card > button { justify-self: start; }
 body { min-height: 100vh; }
 #unlocked { display: grid; gap: 1rem; }
+/* <details> keeps an empty content slot when closed; grid would add a gap for it. */
+details.card { display: block; }

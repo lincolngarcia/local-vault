@@ -133,6 +133,10 @@ async function main() {
 
     // ----- popup flows (real toolbar action => real activeTab grant) -----
     const site = await browser.newPage();
+    // An extension page used only to inspect chrome.storage.session (never focused).
+    const insp = await browser.newPage();
+    await insp.goto(extUrl("options.html"));
+    const sessionRecord = () => insp.evaluate(async () => (await chrome.storage.session.get("lv1.session"))["lv1.session"] ?? null);
 
     async function openPopupFor(page) {
       await page.bringToFront();
@@ -193,10 +197,12 @@ async function main() {
       await popup.select("#account", bobId);
       await popup.click('input[name=method][value=password]');
       await popup.type("#master", MASTER);
+      await popup.click("#stay"); // opt out: this step checks the one-shot path
       await shot(popup, "05-popup-password-ready");
       await popup.click("#go");
       await site.waitForFunction(() => document.getElementById("result").textContent.includes("Signed in"), { timeout: 20000 });
       assert.match(await demoResult(site), /Signed in as bob@example\.test on http:\/\/localhost:8465/);
+      assert.equal(await sessionRecord(), null, "unchecked 'stay unlocked' must not cache the key");
       await shot(site, "06-site-signed-in-bob-password");
       if (!popup.isClosed()) await popup.close().catch(() => {});
     });
@@ -219,6 +225,7 @@ async function main() {
       const d = await popupState(mgr);
       assert.equal(d.selected, "Carol (demo)");
       assert.equal(await mgr.evaluate(() => document.querySelector('input[name=method][value=device]').checked), true, "device method should be the default when set up");
+      await mgr.click("#stay"); // opt out so later steps still exercise unlock
       await mgr.click("#go");
       await site.waitForFunction(() => document.getElementById("result").textContent.includes("Signed in"), { timeout: 20000 });
       assert.match(await demoResult(site), /Signed in as carol@example\.test on http:\/\/localhost:8466/);
@@ -237,6 +244,7 @@ async function main() {
       const aliceId = await popup.$$eval("#account option", (o) => o.find((x) => x.textContent === "Alice (demo)").value);
       await popup.select("#account", aliceId);
       await popup.click('input[name=method][value=device]');
+      await popup.click("#stay");
       await popup.click("#go");
       const outcome = await Promise.race([
         site.waitForFunction(() => document.getElementById("result").textContent.includes("Signed in"), { timeout: 20000 }).then(() => "signed-in"),
@@ -289,6 +297,94 @@ async function main() {
       assert.match(s.status, /navigated away|now http:\/\/localhost:8466|cannot access/);
       assert.equal(await demoResult(site), "");
       await popup.close();
+    });
+
+    await step("Stay unlocked: second sign-in needs no password; key only in RAM session storage", async () => {
+      await site.goto(`${A}/`);
+      let popup = await openPopupFor(site);
+      const aliceId = await popup.$$eval("#account option", (o) => o.find((x) => x.textContent === "Alice (demo)").value);
+      await popup.select("#account", aliceId);
+      await popup.click('input[name=method][value=password]');
+      assert.equal(await popup.$eval("#stay", (e) => e.checked), true, "stay unlocked should default to on");
+      await popup.type("#master", MASTER);
+      await popup.click("#go");
+      await site.waitForFunction(() => document.getElementById("result").textContent.includes("Signed in as alice"), { timeout: 20000 });
+      const rec = await sessionRecord();
+      assert.ok(rec, "session should be cached");
+      const ttl = rec.expiresAt - rec.createdAt;
+      assert.equal(ttl, 3600000, "session lasts 1 hour");
+      const local = await insp.evaluate(async () => JSON.stringify(await chrome.storage.local.get(null)));
+      assert.ok(!local.includes(rec.key), "vault key must never reach chrome.storage.local");
+      if (!popup.isClosed()) await popup.close().catch(() => {});
+
+      await site.goto(`${A}/`);
+      popup = await openPopupFor(site);
+      const st = await popup.evaluate(() => ({
+        sessionShown: !document.getElementById("session-row").hidden,
+        text: document.getElementById("session-text").textContent,
+        methodHidden: document.getElementById("method-set").hidden,
+        masterHidden: document.getElementById("master-row").hidden,
+        button: document.getElementById("go").textContent,
+      }));
+      await shot(popup, "16-popup-unlocked-session");
+      assert.ok(st.sessionShown && /Unlocked until/.test(st.text), "session indicator");
+      assert.ok(st.methodHidden && st.masterHidden, "no unlock controls while unlocked");
+      assert.equal(st.button, "Fill & sign in");
+      const bobId = await popup.$$eval("#account option", (o) => o.find((x) => x.textContent === "Bob (demo)").value);
+      await popup.select("#account", bobId);
+      await popup.click("#go");
+      await site.waitForFunction(() => document.getElementById("result").textContent.includes("Signed in as bob"), { timeout: 20000 });
+      if (!popup.isClosed()) await popup.close().catch(() => {});
+
+      // The options page picks up the same session without asking for the password.
+      const opt = await browser.newPage();
+      await opt.goto(extUrl("options.html"));
+      await opt.waitForSelector("#unlocked:not([hidden])", { timeout: 20000 });
+      assert.match(await opt.$eval("#session-until", (e) => e.textContent), /Unlocked until/);
+      await opt.close();
+    });
+
+    await step("Lock in the popup ends the session; next fill needs unlock", async () => {
+      await site.goto(`${A}/`);
+      const popup = await openPopupFor(site);
+      await popup.click("#session-lock");
+      await popup.waitForFunction(() => document.getElementById("session-row").hidden && !document.getElementById("method-set").hidden);
+      assert.equal(await sessionRecord(), null);
+      await popup.close();
+    });
+
+    await step("Expired session is treated as locked and wiped", async () => {
+      await insp.evaluate(async () => {
+        const v = (await chrome.storage.local.get("lv1.vault"))["lv1.vault"];
+        await chrome.storage.session.set({ "lv1.session": { vaultId: v.vaultId, key: "AAAA", createdAt: Date.now() - 3600001, expiresAt: Date.now() - 1 } });
+      });
+      await site.goto(`${A}/`);
+      const popup = await openPopupFor(site);
+      assert.equal(await popup.$eval("#session-row", (e) => e.hidden), true, "expired session must not show as unlocked");
+      assert.equal(await sessionRecord(), null, "expired record should be removed on read");
+      await popup.close();
+    });
+
+    await step("Delete vault requires the master password (wrong one keeps the vault)", async () => {
+      const opt = await browser.newPage();
+      await opt.goto(extUrl("options.html"));
+      await opt.waitForSelector("#locked:not([hidden])");
+      await opt.type("#unlock-pw", MASTER);
+      await opt.click("#unlock-form button[type=submit]");
+      await opt.waitForSelector("#unlocked:not([hidden])", { timeout: 20000 });
+      await opt.click("#delete-vault");
+      await opt.waitForSelector("#delete-form:not([hidden])");
+      await opt.type("#delete-pw", "not-the-master-password");
+      await opt.click("#delete-form button[type=submit]");
+      await opt.waitForFunction(() => document.getElementById("msg").classList.contains("err"), { timeout: 20000 });
+      assert.match(await opt.$eval("#msg", (e) => e.textContent), /Wrong master password\. The vault was not deleted/);
+      assert.ok(await opt.evaluate(async () => Boolean((await chrome.storage.local.get("lv1.vault"))["lv1.vault"])), "vault deleted by wrong password");
+      await shot(opt, "15-delete-wrong-password");
+      await opt.type("#delete-pw", MASTER);
+      await opt.click("#delete-form button[type=submit]");
+      await opt.waitForSelector("#setup:not([hidden])", { timeout: 20000 });
+      assert.equal(await opt.evaluate(async () => (await chrome.storage.local.get("lv1.vault"))["lv1.vault"]), undefined);
+      await opt.close();
     });
 
   } finally {

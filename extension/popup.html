@@ -23,6 +23,12 @@
         <select id="account" required disabled></select>
       </label>
 
+      <p id="session-row" class="session-row" hidden>
+        <span class="session-dot" aria-hidden="true"></span>
+        <span id="session-text">Unlocked</span>
+        <a href="#" id="session-lock">Lock</a>
+      </p>
+
       <fieldset id="method-set">
         <legend>Unlock with</legend>
         <label class="radio"><input type="radio" name="method" value="password" checked> Master password</label>
@@ -32,6 +38,8 @@
       <label id="master-row">Master password
         <input id="master" type="password" autocomplete="off" spellcheck="false">
       </label>
+
+      <label class="check" id="stay-row"><input type="checkbox" id="stay" checked> Stay unlocked for 1 hour</label>
 
       <button id="go" class="primary" type="submit" disabled>Unlock, fill &amp; sign in</button>
     </form>
