@@ -80,6 +80,74 @@ encrypted entry). That lets it fill pages with several login forms; see the two-
 If the system passkey prompt closes the popup, unlock with the master password instead, or unlock with
 the device on the options page (with Stay unlocked on, the popup then fills without asking again).
 
+## Screenshots
+
+Taken by the end-to-end test (`npm run test:e2e`) against the demo site with synthetic accounts. Details for each are in the [evidence index](docs/evidence/README.md).
+
+### Managing the vault
+
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/evidence/screenshots/01-options-accounts.png" alt="Options page with the four synthetic demo accounts"><br><sub>Options page with the four synthetic demo accounts</sub></td>
+<td width="50%" valign="top"><img src="docs/evidence/screenshots/02-options-device-unlock.png" alt="Device unlock set up, with diagnostics open"><br><sub>Device unlock set up, with diagnostics open</sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/evidence/screenshots/08-options-unlocked-with-device.png" alt="Options page unlocked by device verification"><br><sub>Options page unlocked by device verification</sub></td>
+<td width="50%" valign="top"><img src="docs/evidence/screenshots/15-delete-wrong-password.png" alt="Deleting the vault needs the master password; a wrong one deletes nothing"><br><sub>Deleting the vault needs the master password; a wrong one deletes nothing</sub></td>
+</tr>
+</table>
+
+### Signing in
+
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/evidence/screenshots/03-popup-8465-two-accounts.png" alt="Two matching accounts: you choose one"><br><sub>Two matching accounts: you choose one</sub></td>
+<td width="50%" valign="top"><img src="docs/evidence/screenshots/05-popup-password-ready.png" alt="Account and master password chosen, one button"><br><sub>Account and master password chosen, one button</sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/evidence/screenshots/04-popup-wrong-password.png" alt="Wrong master password: error, nothing filled"><br><sub>Wrong master password: error, nothing filled</sub></td>
+<td width="50%" valign="top"><img src="docs/evidence/screenshots/06-site-signed-in-bob-password.png" alt="Demo site after fill and submit"><br><sub>Demo site after fill and submit</sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/evidence/screenshots/07-popup-8466-preselected-device.png" alt="One match: preselected, device verification starts by itself"><br><sub>One match: preselected, device verification starts by itself</sub></td>
+<td width="50%" valign="top"><img src="docs/evidence/screenshots/20-popup-opened-automatically.png" alt="Popup opened by itself when the login form appeared"><br><sub>Popup opened by itself when the login form appeared</sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/evidence/screenshots/16-popup-unlocked-session.png" alt="Stay-unlocked session: no unlock controls"><br><sub>Stay-unlocked session: no unlock controls</sub></td>
+<td width="50%"></td>
+</tr>
+</table>
+
+### Subdomains and remembered fields
+
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/evidence/screenshots/17-popup-subdomain-groups.png" alt="Subdomain page: exact match first, parent-domain accounts after"><br><sub>Subdomain page: exact match first, parent-domain accounts after</sub></td>
+<td width="50%" valign="top"><img src="docs/evidence/screenshots/18-site-subdomain-signed-in-alice.png" alt="Parent-domain account signed in on login.localhost"><br><sub>Parent-domain account signed in on login.localhost</sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/evidence/screenshots/19-site-ambiguous-filled-with-remembered-fields.png" alt="Two-form page: remembered fields pick the right form"><br><sub>Two-form page: remembered fields pick the right form</sub></td>
+<td width="50%"></td>
+</tr>
+</table>
+
+### Refusals (nothing filled)
+
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/evidence/screenshots/10-refuse-ambiguous.png" alt="Two login forms and no remembered fields"><br><sub>Two login forms and no remembered fields</sub></td>
+<td width="50%" valign="top"><img src="docs/evidence/screenshots/11-refuse-signup.png" alt="Sign-up form"><br><sub>Sign-up form</sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/evidence/screenshots/12-refuse-cross-origin-action.png" alt="Form posts to another origin"><br><sub>Form posts to another origin</sub></td>
+<td width="50%" valign="top"><img src="docs/evidence/screenshots/13-no-match-127.png" alt="Same host, different origin: no accounts offered"><br><sub>Same host, different origin: no accounts offered</sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/evidence/screenshots/14-refuse-origin-changed.png" alt="Tab navigated after the popup opened"><br><sub>Tab navigated after the popup opened</sub></td>
+<td width="50%" valign="top"><img src="docs/evidence/screenshots/09-popup-device-copied-credential-fails-closed.png" alt="Passkey without its PRF secret: device unlock fails closed"><br><sub>Passkey without its PRF secret: device unlock fails closed</sub></td>
+</tr>
+</table>
+
 ## Tests
 
 ```sh
