@@ -56,14 +56,17 @@ export function loginFormAction(req) {
     if (p && u && p.form && p.form === u.form) { pw = p; user = u; usedRemembered = true; }
   }
 
-  // 2b. Otherwise find exactly one clear login form by heuristics.
+  // 2b. Otherwise (no remembered fields, or they no longer match the page) fall back to finding
+  //     exactly one clear login form by heuristics. A successful fallback re-teaches the fields.
   if (!usedRemembered) {
     const forms = new Set(pwFields.map((p) => p.form));
     if (forms.has(null)) return out("ambiguous", "A password field is not inside a form; refusing to guess how to submit.");
     if (forms.size > 1) {
       return req.mode === "probe"
         ? out("multiple-forms", `Found ${forms.size} login forms. Only an account that remembers its fields for this page can be filled.`)
-        : out("ambiguous", `Found ${forms.size} login forms on this page, and this account has no remembered fields for it; refusing to guess.`);
+        : out("ambiguous", req.fields
+          ? `Found ${forms.size} login forms on this page, and this account's remembered fields no longer match any of them; refusing to guess.`
+          : `Found ${forms.size} login forms on this page, and this account has no remembered fields for it; refusing to guess.`);
     }
     if (pwFields.length > 1) return out("ambiguous", "The form has more than one password field (sign-up or change-password form?).");
     pw = pwFields[0];

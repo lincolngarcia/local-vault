@@ -22,11 +22,13 @@ storage. A user visits a login page and clicks the toolbar button. The popup the
 - **one button**: *Unlock, fill & sign in*.
 
 Clicking the button (1) unlocks the vault with the chosen method, (2) fills the single clear login
-form on the active tab, and (3) submits it. There is no auto-fill on page load. When device unlock is
-set up and supported and exactly one account matches the origin exactly, opening the popup starts device
-verification by itself, and a successful verification fills and submits right away: clicking the toolbar
-button is the user's action. Cancelling the prompt, or choosing another account or the master password,
-stops it and nothing is filled. If no account
+form on the active tab, and (3) submits it. The popup also opens by itself when a login form appears on
+a site the user granted. When device unlock is set up and supported and exactly one account matches the
+origin exactly, the popup starts device verification as soon as it opens, and a successful verification
+fills and submits right away, so a sign-in can begin on page load. **The rule (revised from the original
+brief, by design): nothing is ever filled without either a click in the popup or a fresh user
+verification by the authenticator.** Cancelling the prompt, or choosing another account or the master
+password, stops it and nothing is filled. If no account
 matches, or the page has no single clear login form, the popup says why and the button stays
 disabled. A full-page options screen handles vault creation, adding and editing accounts, device-unlock
 enrollment, master-password changes, and deletion.
@@ -180,6 +182,10 @@ login-field detector (below), registered at runtime for granted sites, and it ca
   to another origin are refused. This lets a page with several login forms be filled for an account
   that remembers its form; accounts without remembered fields are refused there (tested). This is
   internal bookkeeping: the fields are not shown in the interface, and editing an account keeps them.
+  If they stop matching (the site renamed its inputs), the fill falls back to the heuristics, and a
+  successful fallback replaces them, so stale fields heal on the next sign-in. On a page with several
+  login forms the fallback cannot choose, so such an account is refused there until it signs in once on
+  a single-form page of the same site.
 - **Origin matching: exact first, then subdomains.** Origins come from the URL parser, so
   `http://localhost:8465`, `http://localhost:8466`, `https://localhost:8465` and `http://127.0.0.1:8465`
   are four different origins. An account saved for `https://example.com` is also offered on
@@ -231,7 +237,7 @@ transport, user verification, PRF). **25/25 steps pass** (`docs/evidence/e2e-res
 
 1. Create vault; add the four synthetic accounts through the Add account form; enroll device unlock; "Test device unlock".
 2. Storage dump contains only ciphertext and slot metadata.
-3. No fill on page load.
+3. No fill on page load without user action (no click, no device verification).
 4. `:8465` shows two accounts and requires a choice; a wrong master password fills nothing.
 5. **Master-password path:** signs in as Bob on `:8465`.
 6. **Device path:** on `:8466` the single account (Carol) is preselected, device verification is the
@@ -310,9 +316,10 @@ rejected; for example, the account-index trade-off or the popup-vs-window decisi
   same scheme and port are required, matches are never preselected, they are labelled with the parent domain,
   and the user must choose one. Without the Public Suffix List, the extension cannot recognize shared-hosting
   suffixes (such as `github.io`). An account saved for such a suffix would be offered on every site under it.
-- **Automatic popup and device unlock remove the user's click (a deliberate change from the original
-  brief).** On a granted site, when a password field appears, the service worker opens the popup once
-  per page (`chrome.action.openPopup`, only for the active tab of a focused window). With one exact
+- **Automatic popup and device unlock remove the user's click (intended behavior; the original brief's
+  rule was revised).** On a granted site, when a password field appears, the service worker opens the popup once
+  per page (`chrome.action.openPopup`, only for the active tab of a focused window; the pages already
+  handled are recorded in memory-only session storage, so a service-worker restart cannot reopen it). With one exact
   match and device unlock set up, the popup starts device verification at once, and passing Touch ID
   (or a PIN) fills and submits. So a sign-in can now begin on page load; the OS verification prompt is
   the only confirmation. This departs from the brief's "never automatically fill or submit on page load"

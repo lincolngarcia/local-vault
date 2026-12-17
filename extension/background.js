@@ -72,21 +72,41 @@ async function setBadge(tabId, count) {
   await chrome.action.setBadgeText({ tabId, text });
 }
 
-// Tabs whose current page already had the popup opened for it (tabId -> documentId).
-const autoOpened = new Map();
-chrome.tabs.onRemoved.addListener((tabId) => autoOpened.delete(tabId));
+// Pages that already had the popup opened for them: { [tabId]: pageKey } in storage.session, so
+// the record survives the service worker being stopped when idle (an in-memory map would not).
+// pageKey is the page's documentId (Chrome 106+), or its URL if Chrome gives none.
+const AUTO_OPENED_KEY = "lv1.autoOpened";
+const autoOpenedMap = async () => (await chrome.storage.session.get(AUTO_OPENED_KEY))[AUTO_OPENED_KEY] ?? {};
+// Serializes the read-check-write below, so two detector messages in quick succession cannot
+// both open the popup.
+let autoOpenQueue = Promise.resolve();
+
+chrome.tabs.onRemoved.addListener((tabId) => {
+  autoOpenQueue = autoOpenQueue.then(async () => {
+    const m = await autoOpenedMap();
+    if (String(tabId) in m) { delete m[tabId]; await chrome.storage.session.set({ [AUTO_OPENED_KEY]: m }); }
+  }).catch(() => {});
+});
 
 /**
  * Open the toolbar popup for a login page with saved accounts: once per page (document), and only
  * for the active tab of a focused window. Chrome refuses otherwise; that is fine, the badge stays.
  */
-async function autoOpenPopup(sender) {
+function autoOpenPopup(sender) {
   const { tab, documentId } = sender;
-  if (!tab.active || autoOpened.get(tab.id) === (documentId ?? tab.url)) return;
-  const win = await chrome.windows.get(tab.windowId);
-  if (!win.focused) return;
-  autoOpened.set(tab.id, documentId ?? tab.url);
-  await chrome.action.openPopup({ windowId: tab.windowId });
+  const pageKey = documentId ?? tab.url;
+  const run = async () => {
+    if (!tab.active) return;
+    const m = await autoOpenedMap();
+    if (m[tab.id] === pageKey) return;
+    const win = await chrome.windows.get(tab.windowId);
+    if (!win.focused) return;
+    m[tab.id] = pageKey;
+    await chrome.storage.session.set({ [AUTO_OPENED_KEY]: m });
+    await chrome.action.openPopup({ windowId: tab.windowId });
+  };
+  autoOpenQueue = autoOpenQueue.then(run, run);
+  return autoOpenQueue;
 }
 
 chrome.runtime.onMessage.addListener((msg, sender) => {

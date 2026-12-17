@@ -175,7 +175,7 @@ test("settings default to stay-unlocked, are saved, and are authenticated", asyn
   await assert.rejects(openEntries(removed, key), reject("tampered"));
 });
 
-test("remembered fields: sanitized, stored encrypted, learned once, kept by normalizeEntry", async () => {
+test("remembered fields: sanitized, stored encrypted, replaced when stale, kept by normalizeEntry", async () => {
   const { area, entries } = await demoVault();
   let record = await loadRecord(area);
   const key = await unlockWithPassword(record, MASTER);
@@ -186,8 +186,12 @@ test("remembered fields: sanitized, stored encrypted, learned once, kept by norm
   const learned = (await openEntries(record, key)).find((e) => e.id === alice.id);
   assert.deepEqual(learned.fields, { username: { id: "email" }, password: { id: "password" } });
   assert.ok(!area._raw.get("lv1.vault").includes('"email"'), "field ids are inside the ciphertext");
-  // Only the first fill teaches; a stale record is ignored.
-  assert.equal(await rememberFields(area, record, key, alice.id, { username: { id: "x" }, password: { id: "y" } }), false);
+  // The same fields again change nothing; different ones (stale fields, healed by a heuristic
+  // fill) replace them; a stale record is ignored.
+  assert.equal(await rememberFields(area, record, key, alice.id, { username: { id: "email" }, password: { id: "password" } }), false);
+  assert.equal(await rememberFields(area, record, key, alice.id, { username: { id: "x" }, password: { id: "y" } }), true);
+  record = await loadRecord(area);
+  assert.deepEqual((await openEntries(record, key)).find((e) => e.id === alice.id).fields, { username: { id: "x" }, password: { id: "y" } });
   assert.equal(await rememberFields(area, { ...record, updatedAt: "old" }, key, entries[1].id, { username: { id: "a" }, password: { id: "b" } }), false);
   // Editing the entry keeps (or clears) them.
   assert.deepEqual(normalizeEntry(learned).fields, learned.fields);

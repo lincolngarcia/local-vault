@@ -165,10 +165,13 @@ async function init() {
   refreshControls();
   if (!session && selectedMethod() === "password" && !$("go").disabled) $("master").focus();
 
-  // Device unlock is tried as soon as the popup opens (the toolbar click is the user's action)
-  // when it is the default method and the account is already chosen (a single exact match).
-  // Only a successful device verification goes on to fill and submit; on cancel or error the
-  // popup stays open for a manual choice. Never runs on page load: only when the popup opens.
+  // Device unlock is tried as soon as the popup opens, when it is the default method and the
+  // account is already chosen (a single exact match). The popup opens either from a toolbar click
+  // or BY ITSELF when a login form appears on a granted site (background.js), so this can start a
+  // fill and submit on page load, with no click: by design, the OS user-verification prompt is the
+  // only confirmation. Only a successful verification goes on to fill and submit; on cancel or
+  // error the popup stays open for a manual choice. A page on a granted site can make the prompt
+  // appear (once per page); see the report's limitations.
   if (!session && deviceReady && selectedMethod() === "device" && sel.value && !$("go").disabled) {
     await onGo(new Event("submit", { cancelable: true }));
   }
@@ -240,8 +243,9 @@ async function onGo(event) {
     status("info", "Filling…");
     const res = await runOnPage({ mode: "fill", expectedOrigin: origin, username: entry.username, password: entry.password, fields: entry.fields });
     if (res.status !== "submitted") throw new VaultError(res.status, res.message);
-    // First successful fill for this account: remember which fields were used (encrypted).
-    if (!entry.fields && res.fields) await rememberFields(area, record, vaultKey, entry.id, res.fields).catch(() => false);
+    // Filled by the page heuristics (first fill, or the remembered fields no longer matched):
+    // remember, or replace, the fields that worked (encrypted with the entry).
+    if (res.fields && !res.usedRemembered) await rememberFields(area, record, vaultKey, entry.id, res.fields).catch(() => false);
     status("ok", "Signed in: form filled and submitted.");
     setTimeout(() => window.close(), 1200);
   } catch (e) {

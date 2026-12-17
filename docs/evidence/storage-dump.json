@@ -1,35 +1,35 @@
 {
   "lv1.vault": {
-    "createdAt": "2026-12-16T22:20:25.444Z",
+    "createdAt": "2026-12-17T00:08:26.447Z",
     "data": {
-      "ct": "ltwqTKfH2+kHLAvQhWjdZe+aYK4JlOvM4ixvY2IeafSmNGKMf+t5tmwwA/b2pUXScWBlso8EiN6ofcD5DG3rVYaWYeQcejP0JPnN8T/rn4T4lEa51mpxr/f1eFUy3V3/0GAQ8iLMm0++XV8GSInbzrp5GNrwjGwYkiRBPqGzcwafwbSWoV92BLdfaxBkdQp1W+kUTlB76yTAbHz+NJpzjz20tvP1vpIL9rKIV1QijFcnMpBylbG4smbRgY0JjsBTAQ7Il2tKt3njzn8eus0wWv4WAEr7TVnE+Jnm4FDbVzz7YBWt1mKKgpSFlhe37ThQwHFiJoosF4u+ADT+1gzv3rHzHgISEwedLNtlclpnTyJwR8foeYCci7tWwyvhFuuY/DcACw/eHTqe8WyAjHn0rY1S0TLx5O4dXaQkCmO8MVctHhj1InCJKAPYcraV/Aubhb5QHZoI4cplfASIF8R9CgAknOdaTbIHwOdF9DRX7mIVdAo7AHE/QN5SRe+5W6A1KJ02mzglMHiXZ4LmEELkS00UsO+vBM7DFUsVq80iUnsS8uqzLVXzmLHih+A07H5K2mLcKrlEyKsuqhplrDshmwOATRiNu/V2JO2wVRr+n6PddlU1pyHGVIFEqGJhJstxmBzbDF24N1ErUUR1yPLVaM5b5Ub7oqEecfKx/rNpE1/mS+vn5l6G1Z/Gbox9OUHu2LunCrDIfEGMSiWkL1Ei+WLhO1NO1ksXLyazJ+sHbrHnVofAydvxxTowsqe0SuVcLJZpBwJrFNyNppHhVic/xCMa8oCOWcOKuzGD3+dVZTnL26qnpAmzN6dtlmIze9BmChmWR5A6U6ZtTccyyqaJy90N0jZPNnfRs3MktoNCunO0MWHHoU0VGFW8pix7Sjrdn80sn+PWJsUf+9hvEtQv3qbeejolvAumgoY226uG4AwI8na4GqN/f26mvIfL81CwqJKp0A3VP7IgDTrrNi0wG+i4OFSlDUCJWzV+/kObUzZnPsC5jkWGf8PBh9k5TQ==",
-      "iv": "MOgfcmfVFxIa1IYx"
+      "ct": "0EU/rNyvUul2Q3uDcP5bJv9WGnIrWj8muhqyv+3liMkip9Yo215qLStCpksGRsrUHevD1uZSU/dfm6SIcQ9+qWJJgW2bj+ysvnPbH0tr0H9Ke6T97IFT9kyt32M92sNGXH04rOPTmLKUek2fjAjK/aH3L/qW48yvgvP0n4pvkZ4M+jONQB4wcLg1zUrpaMbLhfxGNgaBCg1YWPwhYJeAKbUPh1mor7BhT9l+gETs995DKK6YweFJVuuhVjtfucmssPJp6SIDjj0PKY9S6tB5bK0sR7Zjk4nWGXu5BvHjAO5Zzrb2AhzkyZ2ve5AHGusFQAdFjVOmH8Rl9hOKCjfvFJzIxoH7Lh7Nkh4JRb6NUXitxjp031kUHObIqNtGJzfTodabJymi5d6jTmDAfCXYEiD8nitirqxZzDbxo/Nq4WzCyYp2RU13QSaDPQ3JVP3WbqB4YebM4OqgrkSR0nwP1xNeAx37AanpLy4HQpqsWN+rlM0BT70gGfj9bvZJhlCEtfbcjbXqk16bKkgxdbpNg531fasxyKzMyDaI1wtFimv+Mho0/o7nJju39YsYNnJsLJv+GBLLgWHRDw3TSa2PaoAPtDj94l2v/gHNM6mI+CAD85x0JK4QFaRx49VDiqFQY3PpdBXp9lS8rypW7r29HSAxn+KrRnAqI0nhMh/zLs3+ZpYLy3clIt/J3qgPH68uW3w8kDsvfnZBbk/ujJWwtS9uwmXlxp5OmyZ6tirWTp8aSPJSK7I2OJEipNXIZgFNg16++IVZ14OygNoH+n1PGEpSOjGhXJzjpa2eXfOGgnGGEVR3BqnZkcemAWCsiohREv9+CIavqy11aeIrQOGsEvnSX8z4fY3WO8CXudkVowSBx4sb2KvebjhyyhGGc4JPI2/dBJOkeoK0OJw1YxWXjtx+fRffWcSdJx9UcInyTVhYuwPypS6xlPVJ4ZVbQhtUefejAZVArjVd9prGkJ0ixUqTYkX3sdNNBksYiH8lr+B1g88TL7/HpmH+sVDEjg==",
+      "iv": "VvbpybxWS/7hRlVl"
     },
     "format": 1,
     "index": {
       "entries": [
         {
-          "id": "bB54ZtAZkI6j67Da",
+          "id": "at3wwEb5IBkHgvXa",
           "label": "Alice (demo)",
-          "tag": "KhF55Q1YWoJNPQB9IFF/uBH4B5BMBtAdQ2rYbdHLCI4="
+          "tag": "gHjbfCvf2qUnYxUdbwOCXjlWgHN7gqrjCB7oPi+f8aA="
         },
         {
-          "id": "0ByxEL_DmgqVXuf0",
+          "id": "7cyjryaJ1mM6M-G3",
           "label": "Bob (demo)",
-          "tag": "KhF55Q1YWoJNPQB9IFF/uBH4B5BMBtAdQ2rYbdHLCI4="
+          "tag": "gHjbfCvf2qUnYxUdbwOCXjlWgHN7gqrjCB7oPi+f8aA="
         },
         {
-          "id": "FT81iuwRXO3lPjk7",
+          "id": "SuZMlljFNSL1Fza_",
           "label": "Carol (demo)",
-          "tag": "Gt0Z5dS2L4ag79TdUiFdcGvi0/HxWmjUpX3aAvrEnIY="
+          "tag": "dazp50U3hRhTIONvoNn5up/mI06bNAP/qX54s0PL4BY="
         },
         {
-          "id": "0I-WDrAO5ISKwTQt",
+          "id": "F6DmPC8JrduAHhRK",
           "label": "Dave (demo)",
-          "tag": "Zxd0Vp7Nwu70knAcyZ7YLEcF8yk73jB6IhOyFOc6JU0="
+          "tag": "2HiX/GMK2PksqXdvGXLTXlZWm9iWyjDJghMZeRdCEL8="
         }
       ],
-      "tagSalt": "vbbk73PlYRueYppIDCsDzw=="
+      "tagSalt": "vyxSU7zTuOMb8LdUg1+bdA=="
     },
     "settings": {
       "stayUnlocked": false
@@ -37,26 +37,26 @@
     "slots": {
       "password": {
         "iterations": 600000,
-        "iv": "spFPxklF393iXCpP",
+        "iv": "SjjfF99ao/dfAg6r",
         "kdf": "PBKDF2-SHA-256",
-        "salt": "62UAHHDwVic19sJIHcKxRA==",
-        "wrapped": "zV0M20Ecn0Jwe7PVnX33XwQoMleY/KvQYPYGprmYlfh9j5tKMyXig2MXrZ6o12Jq"
+        "salt": "9FyV6W5lLFCnDvoooE/fDw==",
+        "wrapped": "fqKRYyQmzxbl5o+BVXeIV8wAQeiD3fly1OdDj/Ym0m882aUDxC3LA4kRn2/1Xro0"
       },
       "webauthn": {
         "authenticatorHint": "platform",
-        "createdAt": "2026-12-16T22:20:26.185Z",
-        "credentialId": "iSTCOQl3YK3Sz56bVu3vrUrH08uHcmjPkLkWwWy8NUw=",
-        "hkdfSalt": "Vjoy8NSQ/OKkTKCs54oNJTXaSEVF5dvrBLp8VzQe/Cg=",
-        "iv": "w8edWyvHB7Y7/NH7",
+        "createdAt": "2026-12-17T00:08:27.214Z",
+        "credentialId": "rnPZ1i+0gpJN7aQPPHmZ+mfZOriXvHJAWa92fK9BjXU=",
+        "hkdfSalt": "9UKqvGsVphj9QzsRJsHeOXT2ZNrgUVuPqq8rTNh52TQ=",
+        "iv": "GGD5SreayTHMLEDp",
         "kdf": "WebAuthn-PRF+HKDF-SHA-256",
-        "prfSalt": "rwIYbIwDwQsRtmKqO2+tvFozkK+S1iFaxGjgI/QOOi0=",
+        "prfSalt": "0oUniDZOcBaDd8LMULSkBlZ7tAKj/lcVBa3DammSqB0=",
         "transports": [
           "internal"
         ],
-        "wrapped": "cFCF6sOHC/DfkCIYSOdcrkfG536lufAI/Ke0WmYeD4OWgOeqaiVft7JlcOkeq82Z"
+        "wrapped": "E0y+oEdnec3Amxu9WxRffcueV+nLk7+7YtKsLyDjaHwVfgX59Lj7Un5RxCjSEwDj"
       }
     },
-    "updatedAt": "2026-12-16T22:20:26.391Z",
-    "vaultId": "gcXzjyAXhzAHoyK+GQPT0A=="
+    "updatedAt": "2026-12-17T00:08:27.424Z",
+    "vaultId": "A5cFnQVHvCufZGx1iH18AA=="
   }
 }

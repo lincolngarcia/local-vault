@@ -140,8 +140,10 @@ export function sanitizeFields(f) {
 }
 
 /**
- * Remember the fields an account was just filled into (first successful fill only).
- * No-op if the entry already has fields or the vault changed since `record` was read.
+ * Remember the fields an account was just filled into by the page heuristics: on its first
+ * successful fill, or when its remembered fields no longer matched the page (they are replaced,
+ * so stale fields heal on the next fill). No-op if nothing changed or the vault changed since
+ * `record` was read.
  */
 export async function rememberFields(area, record, vaultKey, entryId, fields) {
   const clean = sanitizeFields(fields);
@@ -150,7 +152,7 @@ export async function rememberFields(area, record, vaultKey, entryId, fields) {
   if (!current || current.updatedAt !== record.updatedAt) return false;
   const entries = await openEntries(current, vaultKey);
   const entry = entries.find((e) => e.id === entryId);
-  if (!entry || entry.fields) return false;
+  if (!entry || JSON.stringify(entry.fields ?? null) === JSON.stringify(clean)) return false;
   entry.fields = clean;
   await saveEntries(area, current, vaultKey, entries);
   return true;
